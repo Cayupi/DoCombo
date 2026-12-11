@@ -347,7 +347,7 @@ function spells(){
   const w=weaponSpell();return{list:w?[w,...c.spells]:c.spells,pair,c,spr:'c'+c.id};
 }
 // ---------- equipamiento ----------
-const SLOTS=[['amu','Amuleto',[1]],['som','Sombrero',[16]],['cap','Capa',[17]],['cin','Cinturón',[10]],['bot','Botas',[11]],['an1','Anillo',[9]],['an2','Anillo',[9]],['arm','Arma',[2,3,4,5,6,7,8,19,22,114,271]],['esc','Escudo',[82]],['mas','Mascota o montura',[18,121,331,332,333]],['d1','Dofus o trofeo',[23,151,217]],['d2','Dofus o trofeo',[23,151,217]],['d3','Dofus o trofeo',[23,151,217]],['d4','Dofus o trofeo',[23,151,217]],['d5','Dofus o trofeo',[23,151,217]],['d6','Dofus o trofeo',[23,151,217]]];
+const SLOTS=[['amu','Amuleto',[1]],['som','Sombrero',[16]],['cap','Capa',[17]],['cin','Cinturón',[10]],['bot','Botas',[11]],['an1','Anillo',[9]],['an2','Anillo',[9]],['arm','Arma',[2,3,4,5,6,7,8,19,22,114,271]],['esc','Escudo',[82]],['mas','Mascota o montura',[18,121,331,332,333]],['d1','Prismaradita, dofus o trofeo',[23,151,217]],['d2','Dofus o trofeo',[23,151]],['d3','Dofus o trofeo',[23,151]],['d4','Dofus o trofeo',[23,151]],['d5','Dofus o trofeo',[23,151]],['d6','Dofus o trofeo',[23,151]]];
 const BASEK=[['bV',11],['bW',12],['bF',10],['bI',15],['bS',13],['bA',14]];
 const GROUPS=[['Principales',[0,1,23,19,26,11,12,10,15,13,14,44,48]],['Daño',[25,16,86,18,92,88,89,90,91,84,49,31,123,122,125,120,107]],['Resistencias',[37,33,34,35,36,58,54,55,56,57,87,85,124,121,141,142]],['Otras',[]]];
 let E=null,IT=new Map(),EQ={},pkSlot=null;
@@ -368,6 +368,7 @@ function setCounts(){const m=new Map();for(const it of eqItems())if(it[5]>0)m.se
 function cost(x){let c=0;for(let i=0;i<x;i++)c+=i<100?1:i<200?2:i<300?3:4;return c}
 function eqRender(){
   if(!E)return;
+  fixPrisma();
   $('slots').innerHTML=SLOTS.map(([k,n])=>{const it=EQ[k]&&IT.get(EQ[k]);return `<button class="slot${it?' on':''}" data-k="${k}">${it?`<span class="ii" style="${itemBg(it,48)}"></span>`:'<span class="ii"></span>'}<span><span class="t">${n}</span><br><span class="nm2">${it?esc(it[1]):'Vacío'}</span>${it?`<br><span class="t">nivel ${it[3]}</span>`:''}</span></button>`}).join('');
   const w=EQ.arm&&IT.get(EQ.arm),warn=[];
   if(w&&w[8]&&w[8][5]&&EQ.esc)warn.push('El arma es a dos manos: no se puede llevar escudo.');
@@ -406,8 +407,11 @@ const SORTS=[['lvd','Nivel ↓'],['lva','Nivel ↑'],['az','Nombre A→Z'],['za'
 let PK={cat:'all',sort:'lvd',cmp:true,leg:false,fil:{},hid:new Set(),lim:240,sel:null},LEG=new Set();
 try{const o=JSON.parse(localStorage.getItem('docombo-pk')||'null');if(o){PK.sort=o.sort||'lvd';PK.cmp=o.cmp!==false;PK.fil=o.fil||{};PK.hid=new Set(o.hid||[])}}catch(e){}
 function pkSave(){try{localStorage.setItem('docombo-pk',JSON.stringify({sort:PK.sort,cmp:PK.cmp,fil:PK.fil,hid:[...PK.hid]}))}catch(e){}}
+const PRISMA=217;
+function fixPrisma(){const ks=['d2','d3','d4','d5','d6'];for(const k of ks){const it=EQ[k]&&IT.get(EQ[k]);if(it&&it[2]===PRISMA){const d1=EQ.d1&&IT.get(EQ.d1);if(!d1||d1[2]!==PRISMA){if(d1)EQ[k]=EQ.d1;else delete EQ[k];EQ.d1=it[0]}else delete EQ[k]}}}
 function slotFor(it){
   const c=CATS.find(c=>c[2]&&c[2].includes(it[2]));if(!c)return null;
+  if(it[2]===PRISMA)return 'd1';
   if(pkSlot&&CAT_OF_SLOT[pkSlot[0]]===c[0])return pkSlot[0];
   const ks=Object.keys(CAT_OF_SLOT).filter(k=>CAT_OF_SLOT[k]===c[0]);return ks.find(k=>!EQ[k])||ks[0];
 }
@@ -435,6 +439,7 @@ function pkList(){
     if(PK.cat==='hid'){if(!PK.hid.has(it[0]))return false}else{if(PK.hid.has(it[0]))return false;if(!(cat[2]||all).includes(it[2]))return false}
     if(it[3]>lv||/PX[=>]/.test(it[7]))return false;
     if(PK.leg&&!LEG.has(it[0]))return false;
+    if(it[2]===PRISMA&&PK.cat==='dof'&&pkSlot&&pkSlot[0]!=='d1')return false;
     if(q&&!it.k.includes(q)&&!(it[5]>0&&E.setsById.get(it[5])?.k?.includes(q)))return false;
     for(const [c,x] of fil)if(maxv(it,c)<x)return false;
     return true});
@@ -454,7 +459,11 @@ function pkDetail(it){
   const w=it[8];
   $('pd').innerHTML=`<span class="ii" style="${itemBg(it,48)}"></span><h3>${esc(it[1])}</h3><div class="sub">${LEG.has(it[0])?'<b style="color:#c98a12">Legendario</b> · ':''}${esc(E.types[it[2]]||'')} · nivel ${it[3]}${st?' · set '+esc(st[1]):''}</div>${w&&w[6].length?`<div class="sub">${w[0]} PA · alcance ${w[3]}–${w[4]} · ${w[1]}% crítico${w[5]?' · a dos manos':''}</div><ul>${w[6].map(([e,lo,hi])=>{const el=DMG[e]??STEAL[e];return `<li>${el!=null?img(EL[el].ic,EL[el].n):''}<span>${lo}${hi&&hi!==lo?' a '+hi:''} daño${el!=null?' '+EL[el].n.toLowerCase():''}${e in STEAL?' (robo)':''}</span></li>`}).join('')}</ul>`:''}<ul>${rows.join('')}</ul>${PK.cmp&&cur?`<div class="sub">Comparado con ${esc(cur[1])}.</div>`:''}${it[7]?`<div class="sub">Condiciones: ${esc(it[7])}</div>`:''}<div class="acts"><button class="btn pri" data-eq="${it[0]}">Equipar</button><button class="btn" data-hide="${it[0]}">${PK.hid.has(it[0])?'Mostrar de nuevo':'Ocultar'}</button>${sk&&EQ[sk]?`<button class="btn" data-un="${sk}">Quitar ${esc(SLOTS.find(s=>s[0]===sk)[1].toLowerCase())}</button>`:''}</div>`;
 }
-function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;if(sk[0]==='d'){for(const k of Object.keys(EQ))if(k[0]==='d'&&EQ[k]===id&&k!==sk)delete EQ[k]}EQ[sk]=id;pkClose();eqRender()}
+function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
+  if(sk[0]==='d'){for(const k of Object.keys(EQ))if(k[0]==='d'&&EQ[k]===id&&k!==sk)delete EQ[k];
+    const prev=EQ[sk]&&IT.get(EQ[sk]);
+    if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
+  EQ[sk]=id;pkClose();eqRender()}
 
 function route(){const e=location.hash==='#equipo';$('vE').hidden=!e;$('vD').hidden=e;$('nE').setAttribute('aria-current',e?'page':'false');$('nD').setAttribute('aria-current',e?'false':'page');if(e)eqRender();else render()}
 
