@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculador de daño Dofus</title>
+<meta name="claude:search" content="Calculador de daño de hechizos de Dofus: eliges clase, características del personaje y un monstruo, y la página ordena los hechizos por daño esperado contra sus resistencias. Separa hechizos de clase y hechizos comunes, con el icono de cada hechizo y el desglose de la fórmula por efecto. Parecido a una calculadora de daño o simulador de builds de un MMORPG táctico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#121417);--panel:light-dark(#ffffff,#1b1e23);--line:light-dark(#e4dfd5,#2c3038);
+--ink:light-dark(#1b1a17,#ecebe7);--mute:light-dark(#6b665c,#9c9a93);
+--acc:light-dark(#d9580f,#ff8a3d);--sup:light-dark(#0f4c5c,#5fb7c9);--band:light-dark(#0f4c5c,#0c2a33);
+--n:#8a8a8a;--t:#9a6a2f;--f:#e0442b;--w:#2f7fd6;--a:#3aa55a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+header{background:var(--band);color:#fff;padding:22px 16px 18px}
+header .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(30px,4.5vw,46px)}
+header p{margin:6px 0 0;color:#cfe3e8;max-width:62ch}
+#st{font-size:14px;color:#cfe3e8}
+main{max-width:1240px;margin:auto;padding:18px 16px 60px;display:grid;gap:18px;grid-template-columns:minmax(0,340px) minmax(0,1fr)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+section.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+aside{display:grid;gap:18px;align-content:start}
+h2{font-size:22px;margin-bottom:10px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:600}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible,tr:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.f{display:grid;gap:4px}
+.el{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.res{display:grid;gap:6px;margin-top:10px}
+.res .r{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.3em 4.3em;gap:8px;align-items:center;font-size:14px}
+.res .r input{min-height:36px;padding:4px 6px;font-size:15px}
+.bar{height:10px;background:var(--line);border-radius:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;border-radius:6px}
+#mlist{list-style:none;margin:4px 0 0;padding:0;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px;display:none}
+#mlist li button{all:unset;display:block;width:100%;padding:9px 10px;cursor:pointer;font-size:15px}
+#mlist li button:hover,#mlist li button:focus-visible{background:var(--line)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.top h2{margin:0}
+.kpi{display:flex;gap:22px;flex-wrap:wrap}
+.kpi b{display:block;font-family:Fredoka,sans-serif;font-size:28px;color:var(--acc);line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mute);text-align:start;font-weight:700;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover{background:light-dark(#f6f1ea,#22262c)}
+.nm{font-weight:700;display:flex;align-items:center;gap:4px}
+.ico{width:32px;height:32px;flex:none;border-radius:7px;background-size:256px auto;background-repeat:no-repeat;margin-right:6px;background-color:var(--line)}
+.sp{display:flex;gap:4px;align-items:center}.sub{font-size:13px;color:var(--mute)}
+.dbar{height:8px;border-radius:5px;background:var(--acc);margin-top:5px}
+.off{opacity:.55}
+.det td{background:light-dark(#faf6f0,#171a1e);font-size:14px}
+.det ul{margin:4px 0;padding-left:18px}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mute);white-space:nowrap}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:400;min-height:44px}
+.chk input{width:20px;height:20px;min-height:0}
+details{margin-top:14px;font-size:14px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<div><h1>Calculador de daño Dofus</h1>
+<p>Elige clase, características y un monstruo: los hechizos se ordenan por daño esperado contra sus resistencias.</p></div>
+<div id="st">Cargando datos…</div>
+</div></header>
+
+<main>
+<aside>
+<section class="p">
+<h2>Atacante</h2>
+<div class="g2">
+<div class="f"><label for="clase">Clase</label><select id="clase"></select></div>
+<div class="f"><label for="lvl">Nivel</label><input id="lvl" type="number" min="1" max="200" value="200"></div>
+</div>
+<div class="g2" style="margin-top:10px">
+<div class="f"><label for="str"><span class="el" style="background:var(--t)"></span>Fuerza</label><input id="str" type="number" value="800"></div>
+<div class="f"><label for="int"><span class="el" style="background:var(--f)"></span>Inteligencia</label><input id="int" type="number" value="0"></div>
+<div class="f"><label for="cha"><span class="el" style="background:var(--w)"></span>Suerte</label><input id="cha" type="number" value="0"></div>
+<div class="f"><label for="agi"><span class="el" style="background:var(--a)"></span>Agilidad</label><input id="agi" type="number" value="0"></div>
+<div class="f"><label for="pow">Potencia</label><input id="pow" type="number" value="100"></div>
+<div class="f"><label for="dmg">Daños fijos</label><input id="dmg" type="number" value="40"></div>
+<div class="f"><label for="cdmg">Daños críticos</label><input id="cdmg" type="number" value="30"></div>
+<div class="f"><label for="cc">% crítico</label><input id="cc" type="number" value="20"></div>
+</div>
+<div class="g3" style="margin-top:10px">
+<div class="f"><label for="eN">Daño neutro</label><input id="eN" type="number" value="0"></div>
+<div class="f"><label for="eT">Daño tierra</label><input id="eT" type="number" value="0"></div>
+<div class="f"><label for="eF">Daño fuego</label><input id="eF" type="number" value="0"></div>
+<div class="f"><label for="eW">Daño agua</label><input id="eW" type="number" value="0"></div>
+<div class="f"><label for="eA">Daño aire</label><input id="eA" type="number" value="0"></div>
+<div class="f"><label for="hp">PV</label><input id="hp" type="number" value="3500"></div>
+</div>
+<div class="g3" style="margin-top:10px">
+<div class="f"><label for="pS">% daño hechizos</label><input id="pS" type="number" value="0"></div>
+<div class="f"><label for="pM">% daño c/c</label><input id="pM" type="number" value="0"></div>
+<div class="f"><label for="pR">% daño distancia</label><input id="pR" type="number" value="0"></div>
+<div class="f"><label for="pF">% daños finales</label><input id="pF" type="number" value="0"></div>
+<div class="f"><label for="dist">Distancia (casillas)</label><input id="dist" type="number" min="1" value="1"></div>
+<div class="f"><label for="zd">Casillas del centro de zona</label><input id="zd" type="number" min="0" value="0"></div>
+</div>
+</section>
+
+<section class="p">
+<h2>Objetivo</h2>
+<div class="f"><label for="ms">Buscar monstruo</label><input id="ms" type="search" placeholder="Jalató, Tofu, Kralamar…" autocomplete="off"></div>
+<ul id="mlist" role="listbox"></ul>
+<div class="g2" style="margin-top:10px">
+<div class="f"><label for="mg">Grado</label><select id="mg"></select></div>
+<div class="f"><label for="mhp">PV</label><input id="mhp" type="number" value="0"></div>
+</div>
+<div class="res" id="res"></div>
+<div class="g2" style="margin-top:10px">
+<div class="f"><label for="rc">Res. críticos</label><input id="rc" type="number" value="0"></div>
+<div class="f"><label for="rm">% res. c/c o distancia</label><input id="rm" type="number" value="0"></div>
+</div>
+<label class="chk"><input id="pj" type="checkbox"> Es un jugador (tope 50% de resistencia)</label>
+</section>
+</aside>
+
+<section class="p" id="out">
+<div class="top">
+<div><h2 id="ttl">Hechizos</h2><div class="sub" id="tsub"></div></div>
+<div class="kpi" id="kpi"></div>
+</div>
+<div class="tabs" role="tablist">
+<button role="tab" id="tC" aria-selected="true">Hechizos de clase</button>
+<button role="tab" id="tG" aria-selected="false">Hechizos generales</button>
+</div>
+<div class="tabs" style="margin-top:-4px">
+<select id="ord" style="width:auto"><option value="pa">Ordenar por daño / PA</option><option value="e">Ordenar por daño esperado</option><option value="k">Ordenar por golpes para matar</option></select>
+<label class="chk"><input id="sd" type="checkbox"> Mostrar hechizos sin daño</label>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Hechizo</th><th>PA</th><th>Normal</th><th>Crítico</th><th>% CC</th><th>Esperado</th><th>Daño/PA</th><th>Golpes</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note">Toca un hechizo para ver el desglose. Datos de api.dofusdb.fr (Dofus 3). El grado del hechizo es el más alto disponible a tu nivel.</p>
+<details><summary>Fórmula y supuestos</summary>
+<p>bruto = ⌊jet × (100 + característica + Potencia)/100 + daños fijos + daños del elemento (+ daños críticos)⌋, multiplicado por los % de daño del atacante. Después se restan las resistencias fijas (+ res. críticos) y se aplica la resistencia %, con tope del 50% solo en jugadores. En zona se resta un % por casilla según los datos del hechizo.</p>
+<p>Supuestos sin confirmar: los % del atacante se multiplican entre sí; c/c = distancia 1; el robo de vida cura la mitad; el daño por % de PV del lanzador no usa características; si la máscara de objetivo no indica enemigos, se toma la primera línea de daño.</p>
+</details>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str'},{k:'T',n:'Tierra',c:'var(--t)',s:'str'},{k:'F',n:'Fuego',c:'var(--f)',s:'int'},{k:'W',n:'Agua',c:'var(--w)',s:'cha'},{k:'A',n:'Aire',c:'var(--a)',s:'agi'}];
+const DMG={100:0,97:1,99:2,96:3,98:4},STEAL={95:0,92:1,94:2,91:3,93:4},PHP={89:0,86:1,88:2,85:3,87:4},BEST=2822;
+let H=null,M=[],tab='C',mon=null,open=new Set();
+const ids=['lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
+
+// --- persistencia ---
+function save(){try{const o={};for(const i of [...ids,'clase'])o[i]=$(i).value;o.pj=$('pj').checked;o.mon=mon&&mon.id;o.mg=$('mg').value;localStorage.setItem('cdofus',JSON.stringify(o))}catch(e){}}
+function load(){try{return JSON.parse(localStorage.getItem('cdofus')||'null')}catch(e){return null}}
+
+// --- motor ---
+const v=id=>+$(id).value||0;
+function att(){return{lvl:v('lvl'),str:v('str'),int:v('int'),cha:v('cha'),agi:v('agi'),pow:v('pow'),dmg:v('dmg'),cdmg:v('cdmg'),cc:v('cc'),hp:v('hp'),el:EL.map(e=>v('e'+e.k)),pS:v('pS'),pM:v('pM'),pR:v('pR'),pF:v('pF')}}
+function dfn(){return{rp:EL.map((e,i)=>v('rp'+i)),rf:EL.map((e,i)=>v('rf'+i)),rc:v('rc'),rm:v('rm'),pj:$('pj').checked,hp:v('mhp')}}
+function hit(roll,el,a,d,crit,melee,zs,zm,zd,php){
+  let raw;
+  if(php){raw=Math.floor(roll*a.hp/100)}else{
+    const st=Math.max(0,a[EL[el].s]);
+    raw=Math.floor(roll*(100+st+a.pow)/100+a.dmg+a.el[el]+(crit?a.cdmg:0));
+    raw=Math.floor(raw*(100+a.pS)/100*(100+(melee?a.pM:a.pR))/100*(100+a.pF)/100);
+  }
+  let rp=d.rp[el];if(d.pj)rp=Math.min(rp,50);
+  let x=Math.floor(Math.max(0,raw-d.rf[el]-(crit?d.rc:0))*(100-rp)/100);
+  x=Math.floor(x*(100-d.rm)/100);
+  if(zs&&zd)x=Math.floor(x*(100-zs*Math.min(zd,zm))/100);
+  return Math.max(0,x);
+}
+function avg(lo,hi,f){hi=hi||lo;if(hi<lo)hi=lo;let s=0;for(let r=lo;r<=hi;r++)s+=f(r);return s/(hi-lo+1)}
+function branch(ef,a,d,crit,melee,g,zd){
+  let tot=0,steal=0,amb=false;const parts=[];
+  for(const [eid,lo,hi,val,dur,mask] of ef){
+    const isD=eid in DMG||eid in STEAL||eid in PHP||eid===BEST;if(!isD)continue;
+    const m=mask.split(',');
+    if(!m.includes('A')){if(m.includes('a')||m.includes('C')||amb)continue;amb=true}
+    let el,val2;
+    if(eid===BEST){let b=-1;for(let e=0;e<5;e++){const t=avg(lo,hi,r=>hit(r,e,a,d,crit,melee,g.zs,g.zm,zd,false));if(t>b){b=t;el=e}}val2=b}
+    else{el=DMG[eid]??STEAL[eid]??PHP[eid];val2=avg(lo,hi,r=>hit(r,el,a,d,crit,melee,g.zs,g.zm,zd,eid in PHP))}
+    tot+=val2;if(eid in STEAL)steal+=val2/2;
+    parts.push({el,lo,hi:hi||lo,v:val2,k:eid in STEAL?'robo':eid in PHP?'% PV':eid===BEST?'mejor elem.':''});
+  }
+  return{tot,steal,parts};
+}
+function calc(sp,a,d){
+  const gs=sp.grades.filter(g=>g.pl<=a.lvl);const g=gs[gs.length-1];if(!g)return null;
+  const dist=Math.max(1,v('dist')),melee=dist<=1,zd=v('zd');
+  const p=Math.min(100,Math.max(0,g.cc+(g.cc>0?a.cc:0)))/100;
+  const n=branch(g.e,a,d,false,melee,g,zd),c=branch(g.c.length?g.c:g.e,a,d,true,melee,g,zd);
+  const e=(1-p)*n.tot+p*c.tot;
+  return{g,p,n,c,e,pa:e/Math.max(1,g.ap),inR:dist>=g.r[0]&&dist<=g.r[1],kill:d.hp>0&&e>0?Math.ceil(d.hp/e):null};
+}
+
+// --- interfaz ---
+function resUI(){
+  $('res').innerHTML='<div class="r sub"><span>Elemento</span><span></span><span>% res</span><span>Fija</span></div>'+EL.map((e,i)=>`<div class="r"><span><span class="el" style="background:${e.c}"></span>${e.n}</span><div class="bar"><i id="rb${i}" style="background:${e.c}"></i></div><input id="rp${i}" type="number" aria-label="% resistencia ${e.n}" value="0"><input id="rf${i}" type="number" aria-label="Resistencia fija ${e.n}" value="0"></div>`).join('');
+}
+function resBars(){for(let i=0;i<5;i++){const x=v('rp'+i),w=Math.min(50,Math.abs(x));const b=$('rb'+i);b.style.left=x<0?(50-w)+'%':'50%';b.style.width=w+'%';b.style.opacity=x<0?.45:1}}
+function setMon(m,gi){
+  mon=m;$('ms').value=m?m[1]:'';$('mlist').style.display='none';
+  $('mg').innerHTML=m?m[3].map((g,i)=>`<option value="${i}">Grado ${i+1} · nivel ${g[0]}</option>`).join(''):'';
+  if(m){$('mg').value=gi!=null&&m[3][gi]?gi:m[3].length-1;fillGrade()}
+}
+function fillGrade(){
+  if(!mon)return;const g=mon[3][+$('mg').value];
+  $('mhp').value=g[1];for(let i=0;i<5;i++){$('rp'+i).value=g[2+i];$('rf'+i).value=g[7+i]}
+  $('rc').value=g[12];render();
+}
+function search(){
+  const q=$('ms').value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');const L=$('mlist');
+  if(q.length<2){L.style.display='none';return}
+  const r=M.filter(m=>m.k.includes(q)).sort((x,y)=>(x.k.startsWith(q)?0:1)-(y.k.startsWith(q)?0:1)||x[1].length-y[1].length).slice(0,30);
+  L.innerHTML=r.map(m=>`<li><button data-id="${m[0]}">${esc(m[1])}${m[2]?'<span class="tag">jefe</span>':''} <span class="sub">niv. ${m[3][0][0]}–${m[3][m[3].length-1][0]}</span></button></li>`).join('')||'<li class="sub" style="padding:9px">Sin resultados</li>';
+  L.style.display='block';
+}
+function spells(){
+  if(tab==='G')return{list:H.comunes,pair:{},spr:'comunes'};
+  const c=H.clases.find(c=>c.id==$('clase').value)||H.clases[0];
+  const nm={};for(const s of c.spells)nm[s.id]=s.n;const pair={};
+  for(const [x,y] of c.pairs){pair[x]=nm[y];pair[y]=nm[x]}
+  return{list:c.spells,pair,c,spr:'c'+c.id};
+}
+const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
+function render(){
+  if(!H)return;resBars();save();
+  const a=att(),d=dfn(),{list,pair,c,spr}=spells();const ix=new Map(list.map((s,i)=>[s.id,i]));
+  let rows=list.map(s=>({s,r:calc(s,a,d)})).filter(x=>x.r&&($('sd').checked||x.r.e>0));
+  const o=$('ord').value;
+  rows.sort((x,y)=>o==='e'?y.r.e-x.r.e:o==='k'?((x.r.kill??1e9)-(y.r.kill??1e9))||y.r.e-x.r.e:y.r.pa-x.r.pa);
+  const mx=Math.max(1,...rows.map(x=>x.r.e));
+  $('ttl').textContent=tab==='G'?'Hechizos generales':'Hechizos de '+c.n;
+  $('tsub').textContent=(mon?'contra '+mon[1]+' · grado '+(+$('mg').value+1):'contra un objetivo sin resistencias')+' · '+(v('dist')<=1?'cuerpo a cuerpo':'a distancia '+v('dist'));
+  const best=rows.find(x=>x.r.e>0);
+  $('kpi').innerHTML=best?`<div><b>${esc(best.s.n)}</b><span>mejor hechizo</span></div><div><b>${f1(best.r.e)}</b><span>daño esperado</span></div><div><b>${f1(best.r.pa)}</b><span>daño por PA</span></div>`:'';
+  $('tb').innerHTML=rows.map(({s,r})=>{
+    const els=[...new Set(r.n.parts.map(p=>p.el))].map(e=>`<span class="el" title="${EL[e].n}" style="background:${EL[e].c}"></span>`).join('');
+    const tags=(r.inR?'':'<span class="tag">fuera de alcance</span>')+(pair[s.id]?`<span class="tag">variante: ${esc(pair[s.id])}</span>`:'');
+    let h=`<tr class="row${r.inR?'':' off'}" tabindex="0" data-id="${s.id}"><td><div class="sp"><span class="ico" role="img" aria-label="" style="background-image:url(ic/${spr}.webp);background-position:${-(ix.get(s.id)%8)*32}px ${-Math.floor(ix.get(s.id)/8)*32}px"></span><div><div class="nm">${els}${esc(s.n)}</div><div class="sub">grado ${r.g.g} · alcance ${r.g.r[0]}–${r.g.r[1]}${tags}</div></div></div><div class="dbar" style="width:${(r.e/mx*100).toFixed(1)}%"></div></td><td class="n">${r.g.ap}</td><td class="n">${f1(r.n.tot)}</td><td class="n">${f1(r.c.tot)}</td><td class="n">${Math.round(r.p*100)}%</td><td class="n"><b>${f1(r.e)}</b></td><td class="n">${f1(r.pa)}</td><td class="n">${r.kill??'–'}</td></tr>`;
+    if(open.has(s.id)){
+      const li=(b,lbl)=>b.parts.map(p=>`<li><span class="el" style="background:${EL[p.el].c}"></span>${lbl}: jet ${p.lo}${p.hi!==p.lo?'–'+p.hi:''} ${EL[p.el].n.toLowerCase()}${p.k?' ('+p.k+')':''} → <b>${f1(p.v)}</b> de media</li>`).join('');
+      h+=`<tr class="det"><td colspan="8">${esc(s.d||'')}<ul>${li(r.n,'Normal')}${li(r.c,'Crítico')}</ul>${r.n.steal?`<div>Curación esperada por robo de vida: ${f1((1-r.p)*r.n.steal+r.p*r.c.steal)}</div>`:''}<div class="sub">Usos: ${r.g.mpt||'∞'} por turno · ${r.g.mptg||'∞'} por objetivo${r.g.int?' · cada '+r.g.int+' turnos':''}</div></td></tr>`;
+    }
+    return h;
+  }).join('')||'<tr><td colspan="8" class="sub">No hay hechizos de daño para este nivel.</td></tr>';
+}
+function toggle(id){open.has(id)?open.delete(id):open.add(id);render()}
+
+resUI();
+document.addEventListener('input',e=>{if(e.target.id==='ms')search();else if(e.target.matches('input,select')&&e.target.id!=='mg')render()});
+$('mg').addEventListener('change',fillGrade);
+$('mlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMon(M.find(m=>m[0]==b.dataset.id))});
+$('tb').addEventListener('click',e=>{const t=e.target.closest('tr.row');if(t)toggle(+t.dataset.id)});
+$('tb').addEventListener('keydown',e=>{const t=e.target.closest('tr.row');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(+t.dataset.id)}});
+for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
+
+async function getJSON(u,lbl){
+  const r=await fetch(u);if(!r.ok)throw new Error(u);
+  const rd=r.body.getReader();let n=0;const ch=[];
+  for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('st').textContent=`Cargando ${lbl}… ${(n/1048576).toFixed(1)} MB`}
+  return JSON.parse(await new Blob(ch).text());
+}
+(async()=>{
+  try{
+    H=await getJSON('hechizos.json','hechizos');
+    M=await getJSON('monstruos.json','monstruos');
+    for(const m of M)m.k=m[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+    $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
+    $('st').textContent=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;
+    const s=load();
+    if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj}
+    else $('clase').value=8;
+    const m=M.find(m=>m[0]===(s&&s.mon||36));
+    if(m){setMon(m,s&&s.mon?+s.mg:4);if(s)for(const i of ['mhp','rc','rm'])if(s[i]!=null)$(i).value=s[i]}
+    render();
+  }catch(e){$('st').textContent='No se pudieron cargar los datos.'}
+})();
+}
+</script>
+</body>
+</html>
