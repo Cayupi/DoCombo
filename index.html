@@ -95,7 +95,9 @@ dialog#pk[open]{display:flex;flex-direction:column}
 .chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px;font-weight:700;color:var(--ink)}
 .chips button[aria-pressed=true]{background:var(--sup);border-color:var(--sup);color:#fff}
 .chips button.neg[aria-pressed=true]{background:var(--f);border-color:var(--f)}
-.pbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}
+.pbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px}
+@media(max-width:600px){.pbar{grid-template-columns:repeat(4,minmax(0,1fr))}.pbar #pq{grid-column:1/-1}}
+.tb.leg[aria-pressed=true]{border-color:#c98a12;color:#c98a12}
 .tb{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 12px;min-height:44px;cursor:pointer;font-weight:700;font-size:14px;color:var(--ink)}
 .tb[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 #pfn{margin-left:4px}
@@ -245,6 +247,7 @@ pre,.scroll{overflow-x:auto}
 <div class="pbar">
 <input id="pq" type="search" placeholder="Buscar objeto o set…" autocomplete="off" aria-label="Buscar">
 <button class="tb" id="pbCmp" aria-pressed="true" title="Comparar con lo equipado">Comparar</button>
+<button class="tb leg" id="pbLeg" aria-pressed="false" title="Mostrar solo objetos legendarios">Legendarios</button>
 <button class="tb" id="pbSort" aria-pressed="false" title="Ordenar">Ordenar</button>
 <button class="tb" id="pbFil" aria-pressed="false" title="Filtrar por características">Filtros<span id="pfn"></span></button>
 </div>
@@ -257,6 +260,7 @@ pre,.scroll{overflow-x:auto}
 
 <script>
 {
+const DV='2026121102';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str',ic:'neutre',rs:'tx_res_neutre'},{k:'T',n:'Tierra',c:'var(--t)',s:'str',ic:'terre',rs:'tx_res_strength'},{k:'F',n:'Fuego',c:'var(--f)',s:'int',ic:'feu',rs:'tx_res_intelligence'},{k:'W',n:'Agua',c:'var(--w)',s:'cha',ic:'eau',rs:'tx_res_chance'},{k:'A',n:'Aire',c:'var(--a)',s:'agi',ic:'air',rs:'tx_res_agility'}];
@@ -399,7 +403,7 @@ const CATS=[['all','Todos',null],['arm','Arma',[2,3,4,5,6,7,8,19,22,114,271]],['
 const CAT_OF_SLOT={amu:'amu',som:'som',cap:'cap',cin:'cin',bot:'bot',an1:'an',an2:'an',arm:'arm',esc:'esc',mas:'mas',d1:'dof',d2:'dof',d3:'dof',d4:'dof',d5:'dof',d6:'dof'};
 const FGROUPS=[['Elementales',[11,12,10,15,13,14,25,44,48,40]],['Combate y utilidad',[1,23,19,26,18,49,79,78,82,83,27,28,50,70,69]],['Daños',[16,92,88,89,90,91,86,84,123,122,125,120]],['Resistencias',[37,33,34,35,36,58,54,55,56,57,87,85,124,121,141,142]]];
 const SORTS=[['lvd','Nivel ↓'],['lva','Nivel ↑'],['az','Nombre A→Z'],['za','Nombre Z→A'],['st','Mayor en filtro']];
-let PK={cat:'all',sort:'lvd',cmp:true,fil:{},hid:new Set(),lim:240,sel:null};
+let PK={cat:'all',sort:'lvd',cmp:true,leg:false,fil:{},hid:new Set(),lim:240,sel:null},LEG=new Set();
 try{const o=JSON.parse(localStorage.getItem('docombo-pk')||'null');if(o){PK.sort=o.sort||'lvd';PK.cmp=o.cmp!==false;PK.fil=o.fil||{};PK.hid=new Set(o.hid||[])}}catch(e){}
 function pkSave(){try{localStorage.setItem('docombo-pk',JSON.stringify({sort:PK.sort,cmp:PK.cmp,fil:PK.fil,hid:[...PK.hid]}))}catch(e){}}
 function slotFor(it){
@@ -416,7 +420,7 @@ function pkClose(){if($('pk').open)$('pk').close?$('pk').close():$('pk').removeA
 function pkChrome(){
   $('pcat').innerHTML=CATS.map(([k,n])=>`<button data-c="${k}" class="${k==='hid'?'neg':''}" aria-pressed="${PK.cat===k}">${n}${k==='hid'?' ('+PK.hid.size+')':''}</button>`).join('');
   $('psort').innerHTML=SORTS.map(([k,n])=>`<button data-s="${k}" aria-pressed="${PK.sort===k}">${n}</button>`).join('');
-  $('pbCmp').setAttribute('aria-pressed',PK.cmp);$('pbSort').setAttribute('aria-pressed',!$('psort').hidden);$('pbFil').setAttribute('aria-pressed',!$('pfil').hidden);
+  $('pbCmp').setAttribute('aria-pressed',PK.cmp);$('pbLeg').setAttribute('aria-pressed',PK.leg);$('pbSort').setAttribute('aria-pressed',!$('psort').hidden);$('pbFil').setAttribute('aria-pressed',!$('pfil').hidden);
   const n=Object.values(PK.fil).filter(x=>x>0).length;$('pfn').textContent=n?` (${n})`:'';
 }
 function pkFilUI(){
@@ -430,6 +434,7 @@ function pkList(){
   let r=E.items.filter(it=>{
     if(PK.cat==='hid'){if(!PK.hid.has(it[0]))return false}else{if(PK.hid.has(it[0]))return false;if(!(cat[2]||all).includes(it[2]))return false}
     if(it[3]>lv||/PX[=>]/.test(it[7]))return false;
+    if(PK.leg&&!LEG.has(it[0]))return false;
     if(q&&!it.k.includes(q)&&!(it[5]>0&&E.setsById.get(it[5])?.k?.includes(q)))return false;
     for(const [c,x] of fil)if(maxv(it,c)<x)return false;
     return true});
@@ -447,7 +452,7 @@ function pkDetail(it){
   const rows=it[6].map(([c,lo,hi])=>{const d=PK.cmp&&cur?roll(lo,hi)-cv(c):0;return `<li>${si(c)}<span>${lo===hi||!hi?lo:lo+' a '+hi} ${esc(E.chars[c]||c)}</span>${d?`<b class="${d>0?'up':'dn'}">${d>0?'+':''}${d}</b>`:''}</li>`});
   if(PK.cmp&&cur)for(const [c,lo,hi] of cur[6])if(!(c in mine)){const d=-roll(lo,hi);rows.push(`<li class="sub">${si(c)}<span>${esc(E.chars[c]||c)}</span><b class="dn">${d}</b></li>`)}
   const w=it[8];
-  $('pd').innerHTML=`<span class="ii" style="${itemBg(it,48)}"></span><h3>${esc(it[1])}</h3><div class="sub">${esc(E.types[it[2]]||'')} · nivel ${it[3]}${st?' · set '+esc(st[1]):''}</div>${w&&w[6].length?`<div class="sub">${w[0]} PA · alcance ${w[3]}–${w[4]} · ${w[1]}% crítico${w[5]?' · a dos manos':''}</div><ul>${w[6].map(([e,lo,hi])=>{const el=DMG[e]??STEAL[e];return `<li>${el!=null?img(EL[el].ic,EL[el].n):''}<span>${lo}${hi&&hi!==lo?' a '+hi:''} daño${el!=null?' '+EL[el].n.toLowerCase():''}${e in STEAL?' (robo)':''}</span></li>`}).join('')}</ul>`:''}<ul>${rows.join('')}</ul>${PK.cmp&&cur?`<div class="sub">Comparado con ${esc(cur[1])}.</div>`:''}${it[7]?`<div class="sub">Condiciones: ${esc(it[7])}</div>`:''}<div class="acts"><button class="btn pri" data-eq="${it[0]}">Equipar</button><button class="btn" data-hide="${it[0]}">${PK.hid.has(it[0])?'Mostrar de nuevo':'Ocultar'}</button>${sk&&EQ[sk]?`<button class="btn" data-un="${sk}">Quitar ${esc(SLOTS.find(s=>s[0]===sk)[1].toLowerCase())}</button>`:''}</div>`;
+  $('pd').innerHTML=`<span class="ii" style="${itemBg(it,48)}"></span><h3>${esc(it[1])}</h3><div class="sub">${LEG.has(it[0])?'<b style="color:#c98a12">Legendario</b> · ':''}${esc(E.types[it[2]]||'')} · nivel ${it[3]}${st?' · set '+esc(st[1]):''}</div>${w&&w[6].length?`<div class="sub">${w[0]} PA · alcance ${w[3]}–${w[4]} · ${w[1]}% crítico${w[5]?' · a dos manos':''}</div><ul>${w[6].map(([e,lo,hi])=>{const el=DMG[e]??STEAL[e];return `<li>${el!=null?img(EL[el].ic,EL[el].n):''}<span>${lo}${hi&&hi!==lo?' a '+hi:''} daño${el!=null?' '+EL[el].n.toLowerCase():''}${e in STEAL?' (robo)':''}</span></li>`}).join('')}</ul>`:''}<ul>${rows.join('')}</ul>${PK.cmp&&cur?`<div class="sub">Comparado con ${esc(cur[1])}.</div>`:''}${it[7]?`<div class="sub">Condiciones: ${esc(it[7])}</div>`:''}<div class="acts"><button class="btn pri" data-eq="${it[0]}">Equipar</button><button class="btn" data-hide="${it[0]}">${PK.hid.has(it[0])?'Mostrar de nuevo':'Ocultar'}</button>${sk&&EQ[sk]?`<button class="btn" data-un="${sk}">Quitar ${esc(SLOTS.find(s=>s[0]===sk)[1].toLowerCase())}</button>`:''}</div>`;
 }
 function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;if(sk[0]==='d'){for(const k of Object.keys(EQ))if(k[0]==='d'&&EQ[k]===id&&k!==sk)delete EQ[k]}EQ[sk]=id;pkClose();eqRender()}
 
@@ -493,6 +498,7 @@ $('pg').addEventListener('focusin',e=>{const b=e.target.closest('button[data-id]
 $('pd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.eq)pkEquip(+b.dataset.eq);else if(b.dataset.hide){const id=+b.dataset.hide;PK.hid.has(id)?PK.hid.delete(id):PK.hid.add(id);pkSave();pkChrome();pkList();pkDetail(IT.get(id))}else if(b.dataset.un){delete EQ[b.dataset.un];pkClose();eqRender()}});
 $('pcat').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PK.cat=b.dataset.c;PK.lim=240;pkChrome();pkList()});
 $('psort').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;PK.sort=b.dataset.s;pkSave();pkChrome();pkList()});
+$('pbLeg').addEventListener('click',()=>{PK.leg=!PK.leg;PK.lim=240;pkChrome();pkList()});
 $('pbSort').addEventListener('click',()=>{$('psort').hidden=!$('psort').hidden;pkChrome()});
 $('pbFil').addEventListener('click',()=>{$('pfil').hidden=!$('pfil').hidden;if(!$('pfil').hidden)pkFilUI();pkChrome()});
 $('pbCmp').addEventListener('click',()=>{PK.cmp=!PK.cmp;pkSave();pkChrome();const b=$('pg').querySelector('.sel')||null;pkDetail(PK.sel&&IT.get(PK.sel))});
@@ -514,8 +520,8 @@ async function getJSON(u,lbl){
 }
 (async()=>{
   try{
-    H=await getJSON('hechizos.json','hechizos');
-    M=await getJSON('monstruos.json','monstruos');
+    H=await getJSON('hechizos.json?v='+DV,'hechizos');
+    M=await getJSON('monstruos.json?v='+DV,'monstruos');
     for(const m of M)m.k=m[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
     $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
     const baseSt=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
@@ -525,9 +531,9 @@ async function getJSON(u,lbl){
     const m=M.find(m=>m[0]===(s&&s.mon||36));
     if(m){setMon(m,s&&s.mon?+s.mg:4);if(s)for(const i of ['mhp','rc','rm'])if(s[i]!=null)$(i).value=s[i]}
     try{
-      E=await getJSON('equipo.json','equipamiento');const cnt={};
+      E=await getJSON('equipo.json?v='+DV,'equipamiento');const cnt={};
       for(const it of E.items){it.ix=cnt[it[2]]=(cnt[it[2]]??-1)+1;it.k=it[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');IT.set(it[0],it)}
-      E.setsById=new Map(E.sets.map(s=>[s[0],s]));
+      LEG=new Set(E.leg||[]);E.setsById=new Map(E.sets.map(s=>[s[0],s]));
       const cs=[...new Set(E.items.flatMap(it=>it[6].map(x=>x[0])))].filter(c=>E.chars[c]).sort((a,b)=>E.chars[a].localeCompare(E.chars[b]));
       for(const st of E.sets)st.k=st[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
       loadEq();$('st').textContent=baseSt+` · ${E.items.length.toLocaleString('es')} objetos`;applyEq();
