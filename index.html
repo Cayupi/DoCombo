@@ -66,6 +66,8 @@ tr.row{cursor:pointer}tr.row:hover{background:light-dark(#f6f1ea,#22262c)}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mute);white-space:nowrap}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:400;min-height:44px}
 .chk input{width:20px;height:20px;min-height:0}
+.si{width:20px;height:20px;vertical-align:-5px;margin-right:6px;flex:none}
+label .si{width:18px;height:18px;vertical-align:-4px;margin-right:4px}
 .nav{display:flex;gap:6px;margin-top:12px}
 .nav a{color:#fff;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:999px;border:1px solid #ffffff55;min-height:44px;display:inline-flex;align-items:center}
 .nav a[aria-current=page]{background:var(--acc);border-color:var(--acc)}
@@ -221,7 +223,11 @@ pre,.scroll{overflow-x:auto}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str'},{k:'T',n:'Tierra',c:'var(--t)',s:'str'},{k:'F',n:'Fuego',c:'var(--f)',s:'int'},{k:'W',n:'Agua',c:'var(--w)',s:'cha'},{k:'A',n:'Aire',c:'var(--a)',s:'agi'}];
+const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str',ic:'neutre',rs:'tx_res_neutre'},{k:'T',n:'Tierra',c:'var(--t)',s:'str',ic:'terre',rs:'tx_res_strength'},{k:'F',n:'Fuego',c:'var(--f)',s:'int',ic:'feu',rs:'tx_res_intelligence'},{k:'W',n:'Agua',c:'var(--w)',s:'cha',ic:'eau',rs:'tx_res_chance'},{k:'A',n:'Aire',c:'var(--a)',s:'agi',ic:'air',rs:'tx_res_agility'}];
+const CI={0:'tx_health',1:'tx_actionPoints',10:'tx_strength',11:'tx_health',12:'tx_carac_wisdom',13:'tx_chance',14:'tx_agility',15:'tx_intelligence',16:'tx_damage',18:'tx_crit',19:'tx_range',23:'tx_movementPoints',25:'puissance',26:'tx_summonableCreaturesBoost',27:'tx_dodgeAP',28:'tx_dodgeMP',31:'tx_weaponDamage',33:'tx_res_strength',34:'tx_res_intelligence',35:'tx_res_chance',36:'tx_res_agility',37:'tx_res_neutre',40:'tx_pods',44:'tx_initiative',48:'tx_prospecting',49:'tx_heal',50:'tx_return',54:'tx_res_strength',55:'tx_res_intelligence',56:'tx_res_chance',57:'tx_res_agility',58:'tx_res_neutre',69:'tx_trapPercent',70:'tx_trap',78:'tx_escape',79:'tx_tackle',82:'tx_attackAP',83:'tx_attackMP',84:'tx_push',85:'tx_pushReduction',86:'tx_criticalDamage',87:'tx_criticalReduction',88:'tx_res_earth',89:'tx_res_fire',90:'tx_res_water',91:'tx_res_air',92:'tx_res_neutral',107:'dmgEnvoyes',120:'tx_distanceDamage',121:'tx_res_distance',122:'tx_weaponDamage',123:'tx_spellDamage',124:'tx_res_melee',125:'tx_meleeDamage',141:'tx_res_spell',142:'tx_res_weapon',150:'dmgEnvoyes'};
+const img=(f,t)=>f?`<img class="si" src="st/${f}.png" alt="" title="${esc(t||'')}" loading="lazy">`:'';
+const si=c=>img(CI[c],E&&E.chars[c]);
+const LBL={str:'tx_strength',int:'tx_intelligence',cha:'tx_chance',agi:'tx_agility',pow:'puissance',dmg:'tx_damage',cdmg:'tx_criticalDamage',cc:'tx_crit',eN:'tx_res_neutral',eT:'tx_res_earth',eF:'tx_res_fire',eW:'tx_res_water',eA:'tx_res_air',hp:'tx_health',pS:'tx_spellDamage',pM:'tx_meleeDamage',pR:'tx_distanceDamage',pF:'dmgEnvoyes',pW:'tx_weaponDamage',rc:'tx_criticalReduction',rm:'tx_res_melee',mhp:'tx_health',bV:'tx_health',bW:'tx_carac_wisdom',bF:'tx_strength',bI:'tx_intelligence',bS:'tx_chance',bA:'tx_agility'};
 const DMG={100:0,97:1,99:2,96:3,98:4},STEAL={95:0,92:1,94:2,91:3,93:4},PHP={89:0,86:1,88:2,85:3,87:4},BEST=2822;
 let H=null,M=[],tab='C',mon=null,open=new Set();
 const ids=['lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
@@ -273,7 +279,7 @@ function calc(sp,a,d){
 
 // --- interfaz ---
 function resUI(){
-  $('res').innerHTML='<div class="r sub"><span>Elemento</span><span></span><span>% res</span><span>Fija</span></div>'+EL.map((e,i)=>`<div class="r"><span><span class="el" style="background:${e.c}"></span>${e.n}</span><div class="bar"><i id="rb${i}" style="background:${e.c}"></i></div><input id="rp${i}" type="number" aria-label="% resistencia ${e.n}" value="0"><input id="rf${i}" type="number" aria-label="Resistencia fija ${e.n}" value="0"></div>`).join('');
+  $('res').innerHTML='<div class="r sub"><span>Elemento</span><span></span><span>% res</span><span>Fija</span></div>'+EL.map((e,i)=>`<div class="r"><span>${img(e.rs,e.n)}${e.n}</span><div class="bar"><i id="rb${i}" style="background:${e.c}"></i></div><input id="rp${i}" type="number" aria-label="% resistencia ${e.n}" value="0"><input id="rf${i}" type="number" aria-label="Resistencia fija ${e.n}" value="0"></div>`).join('');
 }
 function resBars(){for(let i=0;i<5;i++){const x=v('rp'+i),w=Math.min(50,Math.abs(x));const b=$('rb'+i);b.style.left=x<0?(50-w)+'%':'50%';b.style.width=w+'%';b.style.opacity=x<0?.45:1}}
 function setMon(m,gi){
@@ -328,12 +334,12 @@ function eqRender(){
   const lvl=v('lvl');for(const it of eqItems())if(it[3]>lvl)warn.push(`${it[1]} requiere nivel ${it[3]}.`);
   $('ew').textContent=warn.join(' ');
   const {t,act}=totals();
-  $('sets').innerHTML=act.length?act.map(([st,cnt,b])=>`<div class="set"><b>${esc(st[1])}</b> (${cnt} piezas): ${b.map(([c,x])=>`${x>0?'+':''}${x} ${esc(E.chars[c]||c)}`).join(', ')||'sin bonus'}</div>`).join(''):'Sin sets activos.';
+  $('sets').innerHTML=act.length?act.map(([st,cnt,b])=>`<div class="set"><b>${esc(st[1])}</b> (${cnt} piezas): ${b.map(([c,x])=>`${si(c)}${x>0?'+':''}${x} ${esc(E.chars[c]||c)}`).join(', ')||'sin bonus'}</div>`).join(''):'Sin sets activos.';
   const used=BASEK.reduce((s,[id,c])=>s+(c===11?Math.max(0,v(id)):c===12?3*Math.max(0,v(id)):cost(Math.max(0,v(id)))),0),avail=(lvl-1)*5;
   $('pts').textContent=`Puntos de característica: ${used} de ${avail} usados${used>avail?' (te pasas)':''}.`;
   const seen=new Set();let h='';
   for(const [g,ids] of GROUPS){const list=g==='Otras'?Object.keys(t).map(Number).filter(c=>!seen.has(c)&&t[c]):ids.filter(c=>c in t||[0,1,23].includes(c));list.forEach(c=>seen.add(c));if(!list.length)continue;
-    h+=`<div class="grp" style="grid-column:1/-1">${g}</div>`+list.map(c=>`<div><span>${esc(E.chars[c]||('#'+c))}</span><b>${(t[c]||0).toLocaleString('es')}</b></div>`).join('')}
+    h+=`<div class="grp" style="grid-column:1/-1">${g}</div>`+list.map(c=>`<div><span>${si(c)}${esc(E.chars[c]||('#'+c))}</span><b>${(t[c]||0).toLocaleString('es')}</b></div>`).join('')}
   $('tot').innerHTML=h;
   applyEq();saveEq();
 }
@@ -358,7 +364,7 @@ function pkOpen(k){
   if(typeof $('pk').showModal==='function')$('pk').showModal();else $('pk').setAttribute('open','');$('pq').focus();
 }
 function pkClose(){if($('pk').open)$('pk').close?$('pk').close():$('pk').removeAttribute('open')}
-function statLine(it){return it[6].slice(0,7).map(([c,lo,hi])=>`${lo===hi||!hi?lo:lo+' a '+hi} ${esc(E.chars[c]||c)}`).join(' · ')}
+function statLine(it){return it[6].slice(0,7).map(([c,lo,hi])=>`<span style="white-space:nowrap">${si(c)}${lo===hi||!hi?lo:lo+' a '+hi} ${esc(E.chars[c]||c)}</span>`).join(' ')}
 function pkList(){
   const q=$('pq').value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,''),f=+$('pf').value||0,lv=$('plv').checked?v('lvl'):999,ts=pkSlot[2];
   const used=new Set(Object.entries(EQ).filter(([k])=>k!==pkSlot[0]&&k[0]==='d').map(([,x])=>x));
@@ -380,11 +386,11 @@ function render(){
   const best=rows.find(x=>x.r.e>0);
   $('kpi').innerHTML=best?`<div><b>${esc(best.s.n)}</b><span>mejor hechizo</span></div><div><b>${f1(best.r.e)}</b><span>daño esperado</span></div><div><b>${f1(best.r.pa)}</b><span>daño por PA</span></div>`:'';
   $('tb').innerHTML=rows.map(({s,r})=>{
-    const els=[...new Set(r.n.parts.map(p=>p.el))].map(e=>`<span class="el" title="${EL[e].n}" style="background:${EL[e].c}"></span>`).join('');
+    const els=[...new Set(r.n.parts.map(p=>p.el))].map(e=>img(EL[e].ic,EL[e].n)).join('');
     const tags=(r.inR?'':'<span class="tag">fuera de alcance</span>')+(pair[s.id]?`<span class="tag">variante: ${esc(pair[s.id])}</span>`:'');
     let h=`<tr class="row${r.inR?'':' off'}" tabindex="0" data-id="${s.id}"><td><div class="sp">${s.wpn?`<span class="ico" style="${itemBg(s.it,32)}"></span>`:`<span class="ico" style="background-image:url(ic/${spr}.webp);background-position:${-(ix.get(s.id)%8)*32}px ${-Math.floor(ix.get(s.id)/8)*32}px"></span>`}<div><div class="nm">${els}${esc(s.n)}</div><div class="sub">grado ${r.g.g} · alcance ${r.g.r[0]}–${r.g.r[1]}${tags}</div></div></div><div class="dbar" style="width:${(r.e/mx*100).toFixed(1)}%"></div></td><td class="n">${r.g.ap}</td><td class="n">${f1(r.n.tot)}</td><td class="n">${f1(r.c.tot)}</td><td class="n">${Math.round(r.p*100)}%</td><td class="n"><b>${f1(r.e)}</b></td><td class="n">${f1(r.pa)}</td><td class="n">${r.kill??'–'}</td></tr>`;
     if(open.has(s.id)){
-      const li=(b,lbl)=>b.parts.map(p=>`<li><span class="el" style="background:${EL[p.el].c}"></span>${lbl}: jet ${p.lo}${p.hi!==p.lo?'–'+p.hi:''} ${EL[p.el].n.toLowerCase()}${p.k?' ('+p.k+')':''} → <b>${f1(p.v)}</b> de media</li>`).join('');
+      const li=(b,lbl)=>b.parts.map(p=>`<li>${img(EL[p.el].ic,EL[p.el].n)}${lbl}: jet ${p.lo}${p.hi!==p.lo?'–'+p.hi:''} ${EL[p.el].n.toLowerCase()}${p.k?' ('+p.k+')':''} → <b>${f1(p.v)}</b> de media</li>`).join('');
       h+=`<tr class="det"><td colspan="8">${esc(s.d||'')}<ul>${li(r.n,'Normal')}${li(r.c,'Crítico')}</ul>${r.n.steal?`<div>Curación esperada por robo de vida: ${f1((1-r.p)*r.n.steal+r.p*r.c.steal)}</div>`:''}<div class="sub">Usos: ${r.g.mpt||'∞'} por turno · ${r.g.mptg||'∞'} por objetivo${r.g.int?' · cada '+r.g.int+' turnos':''}</div></td></tr>`;
     }
     return h;
@@ -393,6 +399,7 @@ function render(){
 function toggle(id){open.has(id)?open.delete(id):open.add(id);render()}
 
 resUI();
+for(const [id,f] of Object.entries(LBL)){const l=document.querySelector(`label[for="${id}"]`);if(l){l.querySelector('.el')?.remove();l.insertAdjacentHTML('afterbegin',img(f))}}
 document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk'))return;if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
 $('mg').addEventListener('change',fillGrade);
 $('mlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMon(M.find(m=>m[0]==b.dataset.id))});
