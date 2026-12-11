@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DoCombo · Calculador de daño Dofus</title>
-<meta name="claude:search" content="DoCombo, calculador de daño de hechizos de Dofus: eliges clase, características del personaje y un monstruo, y la página ordena los hechizos por daño esperado contra sus resistencias. Separa hechizos de clase y hechizos comunes, con el icono de cada hechizo y el desglose de la fórmula por efecto. Parecido a una calculadora de daño o simulador de builds de un MMORPG táctico.">
+<meta name="claude:search" content="DoCombo, calculador de daño y simulador de equipamiento de Dofus: eliges clase, características del personaje y un monstruo, y la página ordena los hechizos por daño esperado contra sus resistencias. Separa hechizos de clase y hechizos comunes, con el icono de cada hechizo y el desglose de la fórmula por efecto. Parecido a una calculadora de daño o simulador de builds de un MMORPG táctico.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +66,32 @@ tr.row{cursor:pointer}tr.row:hover{background:light-dark(#f6f1ea,#22262c)}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--mute);white-space:nowrap}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);font-weight:400;min-height:44px}
 .chk input{width:20px;height:20px;min-height:0}
+.nav{display:flex;gap:6px;margin-top:12px}
+.nav a{color:#fff;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:999px;border:1px solid #ffffff55;min-height:44px;display:inline-flex;align-items:center}
+.nav a[aria-current=page]{background:var(--acc);border-color:var(--acc)}
+main[hidden]{display:none}
+#vE{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+@media(max-width:900px){#vE{grid-template-columns:minmax(0,1fr)}}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.slot{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px;min-height:68px;cursor:pointer;background:var(--bg)}
+.slot.on{border-style:solid;border-color:var(--sup)}
+.slot:focus-visible{outline:3px solid var(--acc)}
+.slot .t{font-size:12px;color:var(--mute)}.slot .nm2{font-weight:700;font-size:14px;line-height:1.2}
+.ii{width:48px;height:48px;flex:none;border-radius:9px;background-color:var(--line);background-repeat:no-repeat;background-size:768px auto}
+.tot{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px}
+.tot div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:5px 0;font-size:15px}
+.tot b{font-variant-numeric:tabular-nums}
+.grp{margin:14px 0 4px;font-size:15px;color:var(--sup);font-family:Fredoka,sans-serif}
+.set{font-size:14px;margin:6px 0}.set b{color:var(--sup)}
+.warn{color:var(--f);font-size:14px;margin:8px 0 0}
+dialog{width:min(720px,96vw);max-height:88vh;border:1px solid var(--line);border-radius:16px;padding:0;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.pkh{position:sticky;top:0;background:var(--panel);padding:14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+#pl{list-style:none;margin:0;padding:6px 8px 12px}
+#pl button{all:unset;box-sizing:border-box;display:flex;gap:10px;width:100%;padding:8px;border-radius:10px;cursor:pointer;align-items:flex-start}
+#pl button:hover,#pl button:focus-visible{background:var(--line)}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:700}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 details{margin-top:14px;font-size:14px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
 pre,.scroll{overflow-x:auto}
@@ -76,13 +102,14 @@ pre,.scroll{overflow-x:auto}
 <header><div class="in">
 <div><h1>DoCombo</h1>
 <p>Calculador de daño de Dofus. Elige clase, características y un monstruo: los hechizos se ordenan por daño esperado contra sus resistencias.</p></div>
-<div id="st">Cargando datos…</div>
+<div><div id="st">Cargando datos…</div><nav class="nav"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a></nav></div>
 </div></header>
 
-<main>
+<main id="vD">
 <aside>
 <section class="p">
 <h2>Atacante</h2>
+<label class="chk"><input id="ue" type="checkbox"> Usar mi equipamiento</label>
 <div class="g2">
 <div class="f"><label for="clase">Clase</label><select id="clase"></select></div>
 <div class="f"><label for="lvl">Nivel</label><input id="lvl" type="number" min="1" max="200" value="200"></div>
@@ -110,6 +137,7 @@ pre,.scroll{overflow-x:auto}
 <div class="f"><label for="pM">% daño c/c</label><input id="pM" type="number" value="0"></div>
 <div class="f"><label for="pR">% daño distancia</label><input id="pR" type="number" value="0"></div>
 <div class="f"><label for="pF">% daños finales</label><input id="pF" type="number" value="0"></div>
+<div class="f"><label for="pW">% daño armas</label><input id="pW" type="number" value="0"></div>
 <div class="f"><label for="dist">Distancia (casillas)</label><input id="dist" type="number" min="1" value="1"></div>
 <div class="f"><label for="zd">Casillas del centro de zona</label><input id="zd" type="number" min="0" value="0"></div>
 </div>
@@ -154,6 +182,41 @@ pre,.scroll{overflow-x:auto}
 </section>
 </main>
 
+<main id="vE" hidden>
+<section class="p">
+<div class="top"><h2>Equipo</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="roll" style="width:auto"><option value="max">Jet máximo</option><option value="avg">Jet medio</option><option value="min">Jet mínimo</option></select><button class="btn" id="clr">Vaciar</button></div></div>
+<div class="slots" id="slots"></div>
+<p class="warn" id="ew"></p>
+<div class="grp">Bonus de set</div>
+<div id="sets" class="sub">Sin sets activos.</div>
+</section>
+<section class="p">
+<h2>Personaje</h2>
+<div class="g3">
+<div class="f"><label for="bV">Vitalidad</label><input id="bV" type="number" min="0" value="0"></div>
+<div class="f"><label for="bW">Sabiduría</label><input id="bW" type="number" min="0" value="0"></div>
+<div class="f"><label for="bF">Fuerza</label><input id="bF" type="number" min="0" value="0"></div>
+<div class="f"><label for="bI">Inteligencia</label><input id="bI" type="number" min="0" value="0"></div>
+<div class="f"><label for="bS">Suerte</label><input id="bS" type="number" min="0" value="0"></div>
+<div class="f"><label for="bA">Agilidad</label><input id="bA" type="number" min="0" value="0"></div>
+</div>
+<label class="chk"><input id="scr" type="checkbox" checked> Pergaminos de características (+100 en cada una)</label>
+<p class="sub" id="pts"></p>
+<div class="grp">Características totales</div>
+<div class="tot" id="tot"></div>
+<p class="note">Nivel y clase se toman de la pestaña Daño. Marca «Usar mi equipamiento» allí para calcular con estas características.</p>
+</section>
+</main>
+
+<dialog id="pk">
+<div class="pkh">
+<div class="top" style="margin:0"><h2 id="pkt" style="margin:0">Elegir objeto</h2><button class="btn" id="pkx">Cerrar</button></div>
+<input id="pq" type="search" placeholder="Buscar por nombre…" autocomplete="off">
+<div class="g2"><select id="pf"><option value="">Cualquier característica</option></select><label class="chk"><input id="plv" type="checkbox" checked> Hasta mi nivel</label></div>
+</div>
+<ul id="pl"></ul>
+</dialog>
+
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -169,14 +232,14 @@ function load(){try{return JSON.parse(localStorage.getItem('cdofus')||'null')}ca
 
 // --- motor ---
 const v=id=>+$(id).value||0;
-function att(){return{lvl:v('lvl'),str:v('str'),int:v('int'),cha:v('cha'),agi:v('agi'),pow:v('pow'),dmg:v('dmg'),cdmg:v('cdmg'),cc:v('cc'),hp:v('hp'),el:EL.map(e=>v('e'+e.k)),pS:v('pS'),pM:v('pM'),pR:v('pR'),pF:v('pF')}}
+function att(){return{lvl:v('lvl'),str:v('str'),int:v('int'),cha:v('cha'),agi:v('agi'),pow:v('pow'),dmg:v('dmg'),cdmg:v('cdmg'),cc:v('cc'),hp:v('hp'),el:EL.map(e=>v('e'+e.k)),pS:v('pS'),pM:v('pM'),pR:v('pR'),pF:v('pF'),pW:v('pW')}}
 function dfn(){return{rp:EL.map((e,i)=>v('rp'+i)),rf:EL.map((e,i)=>v('rf'+i)),rc:v('rc'),rm:v('rm'),pj:$('pj').checked,hp:v('mhp')}}
-function hit(roll,el,a,d,crit,melee,zs,zm,zd,php){
+function hit(roll,el,a,d,crit,melee,zs,zm,zd,php,wpn){
   let raw;
   if(php){raw=Math.floor(roll*a.hp/100)}else{
     const st=Math.max(0,a[EL[el].s]);
     raw=Math.floor(roll*(100+st+a.pow)/100+a.dmg+a.el[el]+(crit?a.cdmg:0));
-    raw=Math.floor(raw*(100+a.pS)/100*(100+(melee?a.pM:a.pR))/100*(100+a.pF)/100);
+    raw=Math.floor(raw*(100+(wpn?a.pW:a.pS))/100*(100+(melee?a.pM:a.pR))/100*(100+a.pF)/100);
   }
   let rp=d.rp[el];if(d.pj)rp=Math.min(rp,50);
   let x=Math.floor(Math.max(0,raw-d.rf[el]-(crit?d.rc:0))*(100-rp)/100);
@@ -192,8 +255,8 @@ function branch(ef,a,d,crit,melee,g,zd){
     const m=mask.split(',');
     if(!m.includes('A')){if(m.includes('a')||m.includes('C')||amb)continue;amb=true}
     let el,val2;
-    if(eid===BEST){let b=-1;for(let e=0;e<5;e++){const t=avg(lo,hi,r=>hit(r,e,a,d,crit,melee,g.zs,g.zm,zd,false));if(t>b){b=t;el=e}}val2=b}
-    else{el=DMG[eid]??STEAL[eid]??PHP[eid];val2=avg(lo,hi,r=>hit(r,el,a,d,crit,melee,g.zs,g.zm,zd,eid in PHP))}
+    if(eid===BEST){let b=-1;for(let e=0;e<5;e++){const t=avg(lo,hi,r=>hit(r,e,a,d,crit,melee,g.zs,g.zm,zd,false,g.wpn));if(t>b){b=t;el=e}}val2=b}
+    else{el=DMG[eid]??STEAL[eid]??PHP[eid];val2=avg(lo,hi,r=>hit(r,el,a,d,crit,melee,g.zs,g.zm,zd,eid in PHP,g.wpn))}
     tot+=val2;if(eid in STEAL)steal+=val2/2;
     parts.push({el,lo,hi:hi||lo,v:val2,k:eid in STEAL?'robo':eid in PHP?'% PV':eid===BEST?'mejor elem.':''});
   }
@@ -235,12 +298,79 @@ function spells(){
   const c=H.clases.find(c=>c.id==$('clase').value)||H.clases[0];
   const nm={};for(const s of c.spells)nm[s.id]=s.n;const pair={};
   for(const [x,y] of c.pairs){pair[x]=nm[y];pair[y]=nm[x]}
-  return{list:c.spells,pair,c,spr:'c'+c.id};
+  const w=weaponSpell();return{list:w?[w,...c.spells]:c.spells,pair,c,spr:'c'+c.id};
 }
+// ---------- equipamiento ----------
+const SLOTS=[['amu','Amuleto',[1]],['som','Sombrero',[16]],['cap','Capa',[17]],['cin','Cinturón',[10]],['bot','Botas',[11]],['an1','Anillo',[9]],['an2','Anillo',[9]],['arm','Arma',[2,3,4,5,6,7,8,19,22,114,271]],['esc','Escudo',[82]],['mas','Mascota o montura',[18,121,331,332,333]],['d1','Dofus o trofeo',[23,151,217]],['d2','Dofus o trofeo',[23,151,217]],['d3','Dofus o trofeo',[23,151,217]],['d4','Dofus o trofeo',[23,151,217]],['d5','Dofus o trofeo',[23,151,217]],['d6','Dofus o trofeo',[23,151,217]]];
+const BASEK=[['bV',11],['bW',12],['bF',10],['bI',15],['bS',13],['bA',14]];
+const GROUPS=[['Principales',[0,1,23,19,26,11,12,10,15,13,14,44,48]],['Daño',[25,16,86,18,92,88,89,90,91,84,49,31,123,122,125,120,107]],['Resistencias',[37,33,34,35,36,58,54,55,56,57,87,85,124,121,141,142]],['Otras',[]]];
+let E=null,IT=new Map(),EQ={},pkSlot=null;
+function itemBg(it,sz){const k=sz/48;return `background-image:url(ii/t${it[2]}.webp);background-size:${768*k}px auto;background-position:${-(it.ix%16)*sz}px ${-Math.floor(it.ix/16)*sz}px`}
+function roll(lo,hi){const m=$('roll').value;if(hi===lo||!hi)return lo;const a=Math.min(lo,hi),b=Math.max(lo,hi);return m==='min'?a:m==='avg'?Math.floor((a+b)/2):b}
+function eqItems(){return SLOTS.map(([k])=>EQ[k]&&IT.get(EQ[k])).filter(Boolean)}
+function totals(){
+  const t={},add=(c,x)=>t[c]=(t[c]||0)+x,lvl=v('lvl'),sc=$('scr').checked?100:0;
+  for(const [id,c] of BASEK)add(c,Math.max(0,v(id))+sc);
+  add(1,6+(lvl>=100?1:0));add(23,3);add(26,1);add(48,100);
+  for(const it of eqItems())for(const [c,lo,hi] of it[6])add(c,roll(lo,hi));
+  const act=[];
+  for(const [sid,cnt] of setCounts()){const st=E.setsById.get(sid);if(!st)continue;const b=st[3][cnt-1]||[];if(cnt>1||b.length)act.push([st,cnt,b]);for(const [c,x] of b)add(c,x)}
+  t[0]=(t[0]||0)+50+5*lvl+(t[11]||0);
+  return{t,act};
+}
+function setCounts(){const m=new Map();for(const it of eqItems())if(it[5]>0)m.set(it[5],(m.get(it[5])||0)+1);return m}
+function cost(x){let c=0;for(let i=0;i<x;i++)c+=i<100?1:i<200?2:i<300?3:4;return c}
+function eqRender(){
+  if(!E)return;
+  $('slots').innerHTML=SLOTS.map(([k,n])=>{const it=EQ[k]&&IT.get(EQ[k]);return `<button class="slot${it?' on':''}" data-k="${k}">${it?`<span class="ii" style="${itemBg(it,48)}"></span>`:'<span class="ii"></span>'}<span><span class="t">${n}</span><br><span class="nm2">${it?esc(it[1]):'Vacío'}</span>${it?`<br><span class="t">nivel ${it[3]}</span>`:''}</span></button>`}).join('');
+  const w=EQ.arm&&IT.get(EQ.arm),warn=[];
+  if(w&&w[8]&&w[8][5]&&EQ.esc)warn.push('El arma es a dos manos: no se puede llevar escudo.');
+  const lvl=v('lvl');for(const it of eqItems())if(it[3]>lvl)warn.push(`${it[1]} requiere nivel ${it[3]}.`);
+  $('ew').textContent=warn.join(' ');
+  const {t,act}=totals();
+  $('sets').innerHTML=act.length?act.map(([st,cnt,b])=>`<div class="set"><b>${esc(st[1])}</b> (${cnt} piezas): ${b.map(([c,x])=>`${x>0?'+':''}${x} ${esc(E.chars[c]||c)}`).join(', ')||'sin bonus'}</div>`).join(''):'Sin sets activos.';
+  const used=BASEK.reduce((s,[id,c])=>s+(c===11?Math.max(0,v(id)):c===12?3*Math.max(0,v(id)):cost(Math.max(0,v(id)))),0),avail=(lvl-1)*5;
+  $('pts').textContent=`Puntos de característica: ${used} de ${avail} usados${used>avail?' (te pasas)':''}.`;
+  const seen=new Set();let h='';
+  for(const [g,ids] of GROUPS){const list=g==='Otras'?Object.keys(t).map(Number).filter(c=>!seen.has(c)&&t[c]):ids.filter(c=>c in t||[0,1,23].includes(c));list.forEach(c=>seen.add(c));if(!list.length)continue;
+    h+=`<div class="grp" style="grid-column:1/-1">${g}</div>`+list.map(c=>`<div><span>${esc(E.chars[c]||('#'+c))}</span><b>${(t[c]||0).toLocaleString('es')}</b></div>`).join('')}
+  $('tot').innerHTML=h;
+  applyEq();saveEq();
+}
+function applyEq(){
+  const on=$('ue').checked;
+  for(const id of ['str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','pW'])$(id).readOnly=on;
+  if(!on)return;
+  const {t}=totals(),g=c=>t[c]||0,set=(id,x)=>$(id).value=x;
+  set('str',g(10));set('int',g(15));set('cha',g(13));set('agi',g(14));set('pow',g(25));set('dmg',g(16));set('cdmg',g(86));set('cc',g(18));
+  set('eN',g(92));set('eT',g(88));set('eF',g(89));set('eW',g(90));set('eA',g(91));set('hp',g(0));
+  set('pS',g(123));set('pM',g(125));set('pR',g(120));set('pF',g(107));set('pW',g(122));
+}
+function weaponSpell(){
+  const w=EQ.arm&&IT.get(EQ.arm);if(!w||!w[8]||!w[8][6].length)return null;
+  const [ap,cc,cb,rmin,rmax,,wd]=w[8];const L=wd.map(([e,lo,hi])=>[e,lo,hi,0,0,'A']);
+  return{id:-w[0],n:'Arma: '+w[1],d:'Golpe con el arma equipada.',wpn:1,it:w,grades:[{g:1,ap,r:[rmin,rmax],cc,mpt:0,mptg:0,int:0,pl:0,zs:0,zm:0,wpn:1,e:L,c:L.map(([e,lo,hi,...r])=>[e,lo+cb,(hi||lo)+cb,...r])}]};
+}
+function saveEq(){try{const o={EQ,roll:$('roll').value,scr:$('scr').checked,ue:$('ue').checked};for(const [id] of BASEK)o[id]=$(id).value;localStorage.setItem('docombo-eq',JSON.stringify(o))}catch(e){}}
+function loadEq(){try{const o=JSON.parse(localStorage.getItem('docombo-eq')||'null');if(!o)return;EQ=o.EQ||{};$('roll').value=o.roll||'max';$('scr').checked=o.scr!==false;$('ue').checked=!!o.ue;for(const [id] of BASEK)if(o[id]!=null)$(id).value=o[id]}catch(e){}}
+function pkOpen(k){
+  pkSlot=SLOTS.find(s=>s[0]===k);$('pkt').textContent=pkSlot[1];$('pq').value='';pkList();
+  if(typeof $('pk').showModal==='function')$('pk').showModal();else $('pk').setAttribute('open','');$('pq').focus();
+}
+function pkClose(){if($('pk').open)$('pk').close?$('pk').close():$('pk').removeAttribute('open')}
+function statLine(it){return it[6].slice(0,7).map(([c,lo,hi])=>`${lo===hi||!hi?lo:lo+' a '+hi} ${esc(E.chars[c]||c)}`).join(' · ')}
+function pkList(){
+  const q=$('pq').value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,''),f=+$('pf').value||0,lv=$('plv').checked?v('lvl'):999,ts=pkSlot[2];
+  const used=new Set(Object.entries(EQ).filter(([k])=>k!==pkSlot[0]&&k[0]==='d').map(([,x])=>x));
+  const r=E.items.filter(it=>ts.includes(it[2])&&it[3]<=lv&&(!q||it.k.includes(q))&&(!f||it[6].some(x=>x[0]===f&&x[2]>0||x[0]===f&&x[1]>0))&&!used.has(it[0])).sort((a,b)=>b[3]-a[3]||a[1].localeCompare(b[1])).slice(0,80);
+  $('pl').innerHTML=(EQ[pkSlot[0]]?'<li><button data-id="0"><span class="ii"></span><span><b>Quitar objeto</b></span></button></li>':'')+r.map(it=>`<li><button data-id="${it[0]}"><span class="ii" style="${itemBg(it,48)}"></span><span><b>${esc(it[1])}</b> <span class="sub">niv. ${it[3]}${it[5]>0&&E.setsById.get(it[5])?' · set '+esc(E.setsById.get(it[5])[1]):''}</span><br><span class="sub">${statLine(it)}</span></span></button></li>`).join('')||'<li class="sub" style="padding:10px">Sin resultados.</li>';
+}
+function route(){const e=location.hash==='#equipo';$('vE').hidden=!e;$('vD').hidden=e;$('nE').setAttribute('aria-current',e?'page':'false');$('nD').setAttribute('aria-current',e?'false':'page');if(e)eqRender();else render()}
+
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
   if(!H)return;resBars();save();
-  const a=att(),d=dfn(),{list,pair,c,spr}=spells();const ix=new Map(list.map((s,i)=>[s.id,i]));
+  const a=att(),d=dfn(),{list,pair,c,spr}=spells();const ix=new Map(list.filter(s=>!s.wpn).map((s,i)=>[s.id,i]));
   let rows=list.map(s=>({s,r:calc(s,a,d)})).filter(x=>x.r&&($('sd').checked||x.r.e>0));
   const o=$('ord').value;
   rows.sort((x,y)=>o==='e'?y.r.e-x.r.e:o==='k'?((x.r.kill??1e9)-(y.r.kill??1e9))||y.r.e-x.r.e:y.r.pa-x.r.pa);
@@ -252,7 +382,7 @@ function render(){
   $('tb').innerHTML=rows.map(({s,r})=>{
     const els=[...new Set(r.n.parts.map(p=>p.el))].map(e=>`<span class="el" title="${EL[e].n}" style="background:${EL[e].c}"></span>`).join('');
     const tags=(r.inR?'':'<span class="tag">fuera de alcance</span>')+(pair[s.id]?`<span class="tag">variante: ${esc(pair[s.id])}</span>`:'');
-    let h=`<tr class="row${r.inR?'':' off'}" tabindex="0" data-id="${s.id}"><td><div class="sp"><span class="ico" role="img" aria-label="" style="background-image:url(ic/${spr}.webp);background-position:${-(ix.get(s.id)%8)*32}px ${-Math.floor(ix.get(s.id)/8)*32}px"></span><div><div class="nm">${els}${esc(s.n)}</div><div class="sub">grado ${r.g.g} · alcance ${r.g.r[0]}–${r.g.r[1]}${tags}</div></div></div><div class="dbar" style="width:${(r.e/mx*100).toFixed(1)}%"></div></td><td class="n">${r.g.ap}</td><td class="n">${f1(r.n.tot)}</td><td class="n">${f1(r.c.tot)}</td><td class="n">${Math.round(r.p*100)}%</td><td class="n"><b>${f1(r.e)}</b></td><td class="n">${f1(r.pa)}</td><td class="n">${r.kill??'–'}</td></tr>`;
+    let h=`<tr class="row${r.inR?'':' off'}" tabindex="0" data-id="${s.id}"><td><div class="sp">${s.wpn?`<span class="ico" style="${itemBg(s.it,32)}"></span>`:`<span class="ico" style="background-image:url(ic/${spr}.webp);background-position:${-(ix.get(s.id)%8)*32}px ${-Math.floor(ix.get(s.id)/8)*32}px"></span>`}<div><div class="nm">${els}${esc(s.n)}</div><div class="sub">grado ${r.g.g} · alcance ${r.g.r[0]}–${r.g.r[1]}${tags}</div></div></div><div class="dbar" style="width:${(r.e/mx*100).toFixed(1)}%"></div></td><td class="n">${r.g.ap}</td><td class="n">${f1(r.n.tot)}</td><td class="n">${f1(r.c.tot)}</td><td class="n">${Math.round(r.p*100)}%</td><td class="n"><b>${f1(r.e)}</b></td><td class="n">${f1(r.pa)}</td><td class="n">${r.kill??'–'}</td></tr>`;
     if(open.has(s.id)){
       const li=(b,lbl)=>b.parts.map(p=>`<li><span class="el" style="background:${EL[p.el].c}"></span>${lbl}: jet ${p.lo}${p.hi!==p.lo?'–'+p.hi:''} ${EL[p.el].n.toLowerCase()}${p.k?' ('+p.k+')':''} → <b>${f1(p.v)}</b> de media</li>`).join('');
       h+=`<tr class="det"><td colspan="8">${esc(s.d||'')}<ul>${li(r.n,'Normal')}${li(r.c,'Crítico')}</ul>${r.n.steal?`<div>Curación esperada por robo de vida: ${f1((1-r.p)*r.n.steal+r.p*r.c.steal)}</div>`:''}<div class="sub">Usos: ${r.g.mpt||'∞'} por turno · ${r.g.mptg||'∞'} por objetivo${r.g.int?' · cada '+r.g.int+' turnos':''}</div></td></tr>`;
@@ -263,11 +393,19 @@ function render(){
 function toggle(id){open.has(id)?open.delete(id):open.add(id);render()}
 
 resUI();
-document.addEventListener('input',e=>{if(e.target.id==='ms')search();else if(e.target.matches('input,select')&&e.target.id!=='mg')render()});
+document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk'))return;if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
 $('mg').addEventListener('change',fillGrade);
 $('mlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMon(M.find(m=>m[0]==b.dataset.id))});
 $('tb').addEventListener('click',e=>{const t=e.target.closest('tr.row');if(t)toggle(+t.dataset.id)});
 $('tb').addEventListener('keydown',e=>{const t=e.target.closest('tr.row');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(+t.dataset.id)}});
+$('slots').addEventListener('click',e=>{const b=e.target.closest('.slot');if(b&&E)pkOpen(b.dataset.k)});
+$('pl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=+b.dataset.id;if(id)EQ[pkSlot[0]]=id;else delete EQ[pkSlot[0]];pkClose();eqRender()});
+$('pkx').addEventListener('click',pkClose);
+for(const id of ['pq','pf','plv'])$(id).addEventListener('input',pkList);
+$('clr').addEventListener('click',()=>{EQ={};eqRender()});
+for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
+$('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
+window.addEventListener('hashchange',route);
 for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
 
 async function getJSON(u,lbl){
@@ -282,13 +420,21 @@ async function getJSON(u,lbl){
     M=await getJSON('monstruos.json','monstruos');
     for(const m of M)m.k=m[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
     $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
-    $('st').textContent=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;
+    const baseSt=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
     const s=load();
     if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj}
     else $('clase').value=8;
     const m=M.find(m=>m[0]===(s&&s.mon||36));
     if(m){setMon(m,s&&s.mon?+s.mg:4);if(s)for(const i of ['mhp','rc','rm'])if(s[i]!=null)$(i).value=s[i]}
-    render();
+    try{
+      E=await getJSON('equipo.json','equipamiento');const cnt={};
+      for(const it of E.items){it.ix=cnt[it[2]]=(cnt[it[2]]??-1)+1;it.k=it[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');IT.set(it[0],it)}
+      E.setsById=new Map(E.sets.map(s=>[s[0],s]));
+      const cs=[...new Set(E.items.flatMap(it=>it[6].map(x=>x[0])))].filter(c=>E.chars[c]).sort((a,b)=>E.chars[a].localeCompare(E.chars[b]));
+      $('pf').innerHTML='<option value="">Cualquier característica</option>'+cs.map(c=>`<option value="${c}">${esc(E.chars[c])}</option>`).join('');
+      loadEq();$('st').textContent=baseSt+` · ${E.items.length.toLocaleString('es')} objetos`;applyEq();
+    }catch(e){$('st').textContent=baseSt+' · equipamiento no disponible';console.error(e)}
+    route();
   }catch(e){$('st').textContent='No se pudieron cargar los datos.'}
 })();
 }
