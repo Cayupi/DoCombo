@@ -206,7 +206,12 @@ pre,.scroll{overflow-x:auto}
 @media(prefers-reduced-motion:reduce){.fl{animation:none}}
 .hud{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;margin-top:12px;padding:12px;background:var(--raise);border:1px solid var(--line);border-radius:12px}
 @media(max-width:600px){.hud{grid-template-columns:minmax(0,1fr)}}
-.res3{display:flex;gap:8px}
+.hl{display:grid;gap:10px;align-content:start}.res3{display:flex;gap:8px}
+.pass{appearance:none;cursor:pointer;border:2px solid #2b1d10;border-radius:11px;padding:9px 16px;min-height:50px;color:#fff;font:700 15px/1.15 Unbounded,sans-serif;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 1px 1px #000a;background:linear-gradient(#c8904f,#94592a 52%,#6b3d17);box-shadow:0 0 0 2px #7a6a58,inset 0 1px 0 #ffdcae,inset 0 -2px 0 #0004,0 4px 10px -4px #0008;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pass span{font:600 11px Onest,sans-serif;letter-spacing:.06em;opacity:.92}
+.pass:hover{background:linear-gradient(#d69d5b,#a2652f 52%,#784520)}
+.pass:active{transform:translateY(1px);box-shadow:0 0 0 2px #7a6a58,inset 0 2px 3px #0006}
+.pass:focus-visible{outline:3px solid var(--sup);outline-offset:4px}
 .res3 div{min-width:60px;text-align:center;border-radius:10px;padding:7px 8px;color:#fff;font-weight:700;line-height:1.1;box-shadow:inset 0 -3px 0 #0003}
 .res3 b{display:block;font-family:var(--fd);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
 .res3 span{font-size:11px;opacity:.9}
@@ -410,7 +415,7 @@ pre,.scroll{overflow-x:auto}
 <main id="vC" hidden>
 <section class="p">
 <div class="top"><div><h2>Simulador de combate</h2><div class="sub" id="csub">Lanza tus hechizos contra muñecos de entrenamiento, turno a turno.</div></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="btn" id="crst">Reiniciar</button><button class="btn pri" id="cend">Fin del turno</button></div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="btn" id="crst">Reiniciar</button></div></div>
 <div class="cbar">
 <div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
 <div class="f"><label for="cn">Muñecos</label><input id="cn" type="number" min="1" max="4" value="1"></div>
@@ -423,12 +428,13 @@ pre,.scroll{overflow-x:auto}
 <div class="tl" id="ctl"></div>
 <div class="board"><svg id="cbd" viewBox="0 0 900 470" role="img" aria-label="Tablero de combate"></svg></div>
 <div class="hud">
-<div class="res3"><div style="background:#c0392b"><b id="cpv">0</b><span>PV</span></div><div style="background:#2559b8"><b id="cpaN">0</b><span>PA</span></div><div style="background:#1d7a3e"><b id="cpmN">0</b><span>PM</span></div></div>
+<div class="hl"><div class="res3"><div style="background:#c0392b"><b id="cpv">0</b><span>PV</span></div><div style="background:#2559b8"><b id="cpaN">0</b><span>PA</span></div><div style="background:#1d7a3e"><b id="cpmN">0</b><span>PM</span></div></div>
+<button class="pass" id="cend" aria-keyshortcuts="Space" title="Pasar tu turno (barra espaciadora)">Pasar tu turno <span>(space)</span></button></div>
 <div class="sbar" id="csb" role="toolbar" aria-label="Hechizos"></div>
 </div>
 <div class="sub" id="chint" aria-live="polite"></div>
 <div class="bufs" id="cbuf"></div>
-<p class="note">Elige un hechizo y toca una casilla naranja para lanzarlo (al pasar el ratón ves la zona en rojo). Los bloques de piedra cortan la línea de visión. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Las características salen de la pestaña Daño (y de tu equipo si lo usas), con los estados marcados. Cada golpe tira el jet y el crítico al azar.</p>
+<p class="note">Elige un hechizo y toca una casilla naranja para lanzarlo (al pasar el ratón ves la zona en rojo). Los bloques de piedra cortan la línea de visión. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Las características salen de la pestaña Daño (y de tu equipo si lo usas), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
 </section>
 <aside>
 <section class="p">
@@ -1079,7 +1085,8 @@ $('cbd').addEventListener('click',e=>{const p=e.target.closest('[data-x]');if(p&
 $('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&CB)cPick(+b.dataset.i)});
 $('cend').addEventListener('click',cEnd);
 $('cmute').addEventListener('click',()=>{cMute=!cMute;localStorage.setItem('docombo-mute',cMute?'1':'0');cDraw()});
-document.addEventListener('keydown',e=>{if($('vC').hidden||!CB||e.target.matches('input,select,textarea'))return;
+document.addEventListener('keydown',e=>{if($('vC').hidden||!CB||e.target.matches('input,select,textarea')||$('pk').open)return;
+  if(e.code==='Space'||e.key===' '){e.preventDefault();if(!e.repeat)$('cend').click();return}
   if(e.key==='Escape'){CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}
   else if(/^[1-9]$/.test(e.key)){const L=CB.L.map((o,i)=>[o,i]).filter(([o])=>!o.sep);const p=L[+e.key-1];if(p)cPick(p[1])}});$('crst').addEventListener('click',()=>cInit(true));
 $('cbd').addEventListener('mouseover',e=>{const p=e.target.closest('[data-x]');if(p)cOver(+p.dataset.x,+p.dataset.y)});
