@@ -127,6 +127,46 @@ dialog#pk[open]{display:flex;flex-direction:column}
 details{margin-top:14px;font-size:14px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
 pre,.scroll{overflow-x:auto}
+#vC{grid-template-columns:minmax(0,1fr) minmax(0,300px)}
+@media(max-width:900px){#vC{grid-template-columns:minmax(0,1fr)}}
+.cbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.cbar input,.cbar select{width:auto;min-width:5.5em}
+.board{position:relative;background:light-dark(#efe9df,#101215);border-radius:12px;overflow:hidden;margin-top:12px}
+.board svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.cell{fill:light-dark(#e2d6bf,#2a2f36);stroke:light-dark(#cbbd9f,#3a404a);stroke-width:1;cursor:pointer}
+.cell.alt{fill:light-dark(#d9ccb2,#262a31)}
+.cell.mv{fill:light-dark(#9ccbb5,#2d5a4b)}
+.cell.rg{fill:light-dark(#f2c4a2,#5a3418)}
+.cell.rg.ok{fill:light-dark(#ec8a4c,#a3521f)}
+.cell:hover{stroke:var(--acc);stroke-width:2}
+.tok{pointer-events:none}
+.fl{font:700 20px Fredoka,sans-serif;paint-order:stroke;stroke:#000a;stroke-width:3px;animation:fl 1.3s ease-out forwards;pointer-events:none}
+@keyframes fl{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-38px)}}
+@media(prefers-reduced-motion:reduce){.fl{animation:none}}
+.hud{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-top:12px}
+@media(max-width:600px){.hud{grid-template-columns:minmax(0,1fr)}}
+.res3{display:flex;gap:8px}
+.res3 div{min-width:58px;text-align:center;border-radius:10px;padding:6px 8px;color:#fff;font-weight:700;line-height:1.1}
+.res3 b{display:block;font-family:Fredoka,sans-serif;font-size:22px}
+.res3 span{font-size:11px;opacity:.85}
+.sbar{display:flex;flex-wrap:wrap;gap:6px}
+.sbar button{all:unset;box-sizing:border-box;width:44px;height:44px;border-radius:9px;border:2px solid var(--line);position:relative;cursor:pointer;background-color:var(--line);background-repeat:no-repeat;background-size:352px auto}
+.sbar button[aria-pressed=true]{border-color:var(--acc);outline:2px solid var(--acc)}
+.sbar button:disabled{filter:grayscale(1);opacity:.45;cursor:not-allowed}
+.sbar button:focus-visible{outline:3px solid var(--acc)}
+.sbar .cd{position:absolute;inset:0;display:grid;place-items:center;font:700 18px Fredoka,sans-serif;color:#fff;text-shadow:0 0 3px #000}
+.sbar .sep{width:2px;align-self:stretch;background:var(--line);margin:0 4px}
+#chint{min-height:1.5em;margin-top:6px}
+.meter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.meter div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.meter b{display:block;font-family:Fredoka,sans-serif;font-size:22px;color:var(--acc)}
+.meter span{font-size:12px;color:var(--mute)}
+.log{list-style:none;margin:10px 0 0;padding:0;max-height:460px;overflow:auto;font-size:14px;display:flex;flex-direction:column-reverse}
+.log li{padding:4px 0;border-bottom:1px solid var(--line)}
+.log .tn{color:var(--sup);font-weight:700}.log .cr{color:var(--acc);font-weight:700}
+.bufs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px}
+.bufs span{border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--bg)}
+
 .col{display:grid;gap:18px;align-content:start}
 .ests{display:grid;gap:2px;max-height:340px;overflow:auto}
 .ests label{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:400;font-size:14px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -148,7 +188,7 @@ pre,.scroll{overflow-x:auto}
 <header><div class="in">
 <div><h1>DoCombo</h1>
 <p>Calculador de daño de Dofus. Elige clase, características y un monstruo: los hechizos se ordenan por daño esperado contra sus resistencias.</p></div>
-<div><div id="st">Cargando datos…</div><nav class="nav"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a></nav></div>
+<div><div id="st">Cargando datos…</div><nav class="nav"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a><a href="#combate" id="nC">Combate</a></nav></div>
 </div></header>
 
 <main id="vD">
@@ -284,6 +324,36 @@ pre,.scroll{overflow-x:auto}
 <p class="note">Nivel y clase se toman de la pestaña Daño. Marca «Usar mi equipamiento» allí para calcular con estas características.</p>
 </section>
 </main>
+<main id="vC" hidden>
+<section class="p">
+<div class="top"><div><h2>Simulador de combate</h2><div class="sub" id="csub">Lanza tus hechizos contra muñecos de entrenamiento, turno a turno.</div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="crst">Reiniciar</button><button class="btn pri" id="cend">Fin del turno</button></div></div>
+<div class="cbar">
+<div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
+<div class="f"><label for="cn">Muñecos</label><input id="cn" type="number" min="1" max="4" value="1"></div>
+<div class="f"><label for="cpa">PA por turno</label><input id="cpa" type="number" min="1" max="30" value="12"></div>
+<div class="f"><label for="cpm">PM por turno</label><input id="cpm" type="number" min="0" max="20" value="6"></div>
+<label class="chk"><input id="cvar" type="checkbox" checked> Una variante de cada par</label>
+</div>
+<div class="board"><svg id="cbd" viewBox="0 0 900 470" role="img" aria-label="Tablero de combate"></svg></div>
+<div class="hud">
+<div class="res3"><div style="background:#c0392b"><b id="cpv">0</b><span>PV</span></div><div style="background:#2f6fd6"><b id="cpaN">0</b><span>PA</span></div><div style="background:#2e9a52"><b id="cpmN">0</b><span>PM</span></div></div>
+<div class="sbar" id="csb" role="toolbar" aria-label="Hechizos"></div>
+</div>
+<div class="sub" id="chint" aria-live="polite"></div>
+<div class="bufs" id="cbuf"></div>
+<p class="note">Elige un hechizo y toca un muñeco para lanzarlo. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Las características salen de la pestaña Daño (y de tu equipo si lo usas), con los estados marcados. Cada golpe tira el jet y el crítico al azar.</p>
+</section>
+<aside>
+<section class="p">
+<h2>Daños</h2>
+<div class="meter"><div><b id="mT">0</b><span>Este turno</span></div><div><b id="mC">0</b><span>Combate</span></div><div><b id="mA">0</b><span>Media por turno</span></div><div><b id="mB">0</b><span>Mejor turno</span></div></div>
+<h2 style="margin-top:16px">Registro</h2>
+<ul class="log" id="clog"></ul>
+</section>
+</aside>
+</main>
+
 
 <dialog id="pk" aria-labelledby="pkt">
 <div class="pkh">
@@ -345,6 +415,7 @@ function branch(ef,a,d,crit,melee,g,zd){
     const isD=eid in DMG||eid in STEAL||eid in PHP||eid===BEST;if(!isD)continue;
     const m=mask.split(',');
     if(!m.includes('A')){if(m.includes('a')||m.includes('C')||amb)continue;amb=true}
+    if(m.some(t=>/^E\d/.test(t)))continue;
     let el,val2;
     if(eid===BEST){let b=-1;for(let e=0;e<5;e++){const t=avg(lo,hi,r=>hit(r,e,a,d,crit,melee,g.zs,g.zm,zd,false,g.wpn));if(t>b){b=t;el=e}}val2=b}
     else{el=DMG[eid]??STEAL[eid]??PHP[eid];val2=avg(lo,hi,r=>hit(r,el,a,d,crit,melee,g.zs,g.zm,zd,eid in PHP,g.wpn))}
@@ -486,6 +557,131 @@ function showCombo(X,best){
   const r=sim(best,X,true),used=X.ap-r.ap+r.steps.reduce((s,x)=>s+x.o.b.ap,0),hp=v('mhp');
   $('okpi').innerHTML=`<div><b>${f1(r.tot)}</b><span>daño del combo</span></div><div><b>${r.steps.reduce((s,x)=>s+x.o.g.ap,0)} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(r.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
   $('ores').innerHTML=r.steps.map(({o,e,tot,bo})=>`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}</span>${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`).join('');
+}
+
+// --- simulador de combate ---
+const CN=13,TW=64,TH=32,OX=450,OY=30,FPOS=[[6,4],[3,5],[9,5],[6,2]];
+let CB=null,cFirst=true;
+const iso=(x,y)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2+TH/2];
+const md=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
+const cl=a=>({...a,el:a.el?[...a.el]:undefined,rp:a.rp?[...a.rp]:undefined,rf:a.rf?[...a.rf]:undefined});
+const isDmg=eid=>eid in DMG||eid in STEAL||eid in PHP||eid===BEST;
+function condOk(m,states){for(const t of m){const k=t[0],n=+t.slice(1);if(t.length<2||!n)continue;if(k==='E'&&!states.has(n))return false;if(k==='e'&&states.has(n))return false}return true}
+function cSpells(){
+  const c=curClass(),lvl=v('lvl'),L=[],w=weaponSpell();
+  if(w)L.push({s:w,wpn:1});c.spells.forEach((s,i)=>L.push({s,spr:'c'+c.id,ix:i}));L.push({sep:1});H.comunes.forEach((s,i)=>L.push({s,spr:'comunes',ix:i}));
+  return L.map(o=>{if(o.sep)return o;const g=gradeAt(o.s,lvl);if(!g||!g.ap)return null;const b=buffsOf(g),dm=g.e.some(e=>isDmg(e[0])&&e[5].split(',').includes('A'))||!!o.wpn;if(!dm&&!hasB(b))return null;return{...o,g,b,dm}}).filter(Boolean);
+}
+function cInit(force){
+  if(!H)return;
+  const c=curClass(),key=c.id+'|'+v('lvl');
+  if(cFirst){cFirst=false;$('cpa').value=Math.max(1,v('pa'))||12;if($('ue').checked&&E){const {t}=totals();$('cpm').value=t[23]||6}}
+  if(CB&&!force&&CB.key===key){cDraw();return}
+  const tg=$('ctg').value,d0=tg==='m'?dfn():{rp:[0,0,0,0,0],rf:[0,0,0,0,0],rc:0,rm:0,pj:false,hp:0},a0=att();applyStates(a0,d0,true);
+  const pairOf={};if($('cvar').checked)for(const [x,y] of c.pairs){pairOf[x]=y;pairOf[y]=x}
+  const n=Math.min(4,Math.max(1,v('cn')));
+  CB={key,a0,d0,pairOf,L:cSpells(),turn:1,pa:Math.max(1,v('cpa')),pm:Math.max(0,v('cpm')),me:{x:6,y:10},
+    foes:FPOS.slice(0,n).map(([x,y],i)=>({x,y,i:i+1,dmg:0,st:new Map()})),buffs:[],cd:{},used:{},usedT:{},lock:new Set(),sel:null,dT:0,tot:0,turns:[],log:[]};
+  $('csub').textContent=`${c.n} nivel ${v('lvl')} contra ${tg==='m'&&mon?mon[1]+' (grado '+(+$('mg').value+1)+')':'muñecos sin resistencias'}${ST.size?' · '+ST.size+' estado'+(ST.size>1?'s':'')+' marcado'+(ST.size>1?'s':''):''}`;
+  cLog('<span class="tn">Turno 1</span>');cDraw();
+}
+function cStats(melee){const a=cl(CB.a0),d=cl(CB.d0);for(const f of CB.buffs)applyB(a,d,f.b,melee);return{a,d}}
+function cBoost(sid){let x=0;for(const f of CB.buffs)for(const [sp,v2] of f.b.boost)if(sp===sid)x+=v2;return x}
+function cLim(o){return Math.min(o.g.mpt||99,o.g.int>0?1:99,o.wpn?1:99)}
+function cWhy(o){
+  if(CB.lock.has(o.s.id))return 'Ya usaste la otra variante';
+  if(CB.cd[o.s.id]>0)return `Disponible en ${CB.cd[o.s.id]} turno${CB.cd[o.s.id]>1?'s':''}`;
+  if((CB.used[o.s.id]||0)>=cLim(o))return 'Sin usos este turno';
+  if(o.g.ap>CB.pa)return 'PA insuficientes';
+  return '';
+}
+function cLog(h){CB.log.push(h);if(CB.log.length>250)CB.log.shift();$('clog').innerHTML=CB.log.map(x=>`<li>${x}</li>`).join('')}
+function rollBranch(ef,a,d,crit,melee,g,bo,st){
+  let tot=0,amb=false;const parts=[];
+  for(const [eid,lo,hi,,,mask] of ef){
+    if(!isDmg(eid))continue;const m=mask.split(',');
+    if(!m.includes('A')){if(m.includes('a')||m.includes('C')||amb)continue;amb=true}
+    if(!condOk(m,st))continue;
+    const h=Math.max(lo,hi||lo),r=lo+Math.floor(Math.random()*(h-lo+1))+(eid in PHP?0:bo);
+    let el,x;
+    if(eid===BEST){x=-1;for(let e=0;e<5;e++){const t=hit(r,e,a,d,crit,melee,0,0,0,false,g.wpn);if(t>x){x=t;el=e}}}
+    else{el=DMG[eid]??STEAL[eid]??PHP[eid];x=hit(r,el,a,d,crit,melee,0,0,0,eid in PHP,g.wpn)}
+    tot+=x;parts.push([el,x]);
+  }
+  return{tot,parts};
+}
+function cFloat(p,txt,col,dy){
+  const [X,Y]=iso(p.x,p.y),t=document.createElementNS('http://www.w3.org/2000/svg','text');
+  t.setAttribute('x',X);t.setAttribute('y',Y-54-(dy||0));t.setAttribute('text-anchor','middle');t.setAttribute('class','fl');t.setAttribute('fill',col);t.textContent=txt;
+  $('cbd').appendChild(t);setTimeout(()=>t.remove(),1400);
+}
+const ELC=['#bdbdbd','#c08a4a','#ff6a3d','#5aa9ff','#5fd17a'];
+function cCast(o,foe){
+  const g=o.g,sid=o.s.id;if(cWhy(o))return;
+  if(foe){
+    const dist=md(CB.me,foe);if(dist<g.r[0]||dist>g.r[1]){$('chint').textContent='Fuera de alcance.';return}
+    const k=sid+'|'+foe.i;if(g.mptg&&(CB.usedT[k]||0)>=g.mptg){$('chint').textContent='Ya no puedes lanzarlo más sobre este muñeco este turno.';return}
+    CB.usedT[k]=(CB.usedT[k]||0)+1;
+  }
+  const melee=foe?md(CB.me,foe)<=1:true,{a,d}=cStats(melee);
+  CB.pa-=g.ap;CB.used[sid]=(CB.used[sid]||0)+1;if(g.int>0)CB.cd[sid]=g.int;if(CB.pairOf[sid])CB.lock.add(CB.pairOf[sid]);
+  let msg=`Lanzas <b>${esc(o.s.n)}</b>`;
+  if(foe&&o.dm){
+    const st=new Set(foe.st.keys()),p=Math.min(100,Math.max(0,g.cc+(g.cc>0?a.cc:0)))/100,crit=Math.random()<p;
+    const r=rollBranch(crit&&g.c.length?g.c:g.e,a,d,crit,melee,g,cBoost(sid),st);
+    foe.dmg+=r.tot;CB.dT+=r.tot;CB.tot+=r.tot;
+    r.parts.forEach(([el,x],i)=>cFloat(foe,'-'+f1(x)+(crit?'!':''),ELC[el],i*22));
+    msg+=` sobre el muñeco ${foe.i}: <b>-${f1(r.tot)}</b>${r.parts.length>1?' ('+r.parts.map(([el,x])=>f1(x)+' '+EL[el].n.toLowerCase()).join(' + ')+')':r.parts.length?' '+EL[r.parts[0][0]].n.toLowerCase():''}${crit?' <span class="cr">¡Golpe crítico!</span>':''}`;
+    for(const [eid,,,val,dur,mask] of g.e){const m=mask.split(',');if(!m.includes('A')||!condOk(m,st))continue;if(eid===950)foe.st.set(val,dur||1);else if(eid===951)foe.st.delete(val)}
+  }else if(foe)msg+=` sobre el muñeco ${foe.i}`;
+  const b=o.b;
+  if(hasB(b)&&!ST.has(sid)){
+    if(b.self.length||b.foe.length||b.boost.length)CB.buffs.push({b,left:b.dur,n:o.s.n});
+    if(b.ap)CB.pa+=b.ap;
+    const nm={};for(const x of CB.L)if(x.s)nm[x.s.id]=x.s.n;msg+=`. Aplica: ${esc(bText(b,nm))}${b.dur>0?' ('+b.dur+' turno'+(b.dur>1?'s':'')+')':''}`;
+    if(!foe||!o.dm)cFloat(CB.me,b.ap?'+'+b.ap+' PA':'Estado','#ffd35a');
+  }
+  cLog(msg);CB.sel=null;$('chint').textContent='';cDraw();
+}
+function cPick(i){
+  const o=CB.L[i];if(!o||o.sep)return;const w=cWhy(o);if(w){$('chint').textContent=w;return}
+  if(!o.dm){cCast(o,null);return}
+  CB.sel=CB.sel===i?null:i;$('chint').textContent=CB.sel===null?'':`${o.s.n}: alcance ${o.g.r[0]}–${o.g.r[1]}. Toca un muñeco.`;cDraw();
+}
+function cClick(x,y){
+  const foe=CB.foes.find(f=>f.x===x&&f.y===y);
+  if(CB.sel!==null){if(foe)cCast(CB.L[CB.sel],foe);else{CB.sel=null;$('chint').textContent='';cDraw()}return}
+  if(foe||(CB.me.x===x&&CB.me.y===y))return;
+  const dd=md(CB.me,{x,y});if(dd>CB.pm){$('chint').textContent='No tienes PM suficientes.';return}
+  CB.pm-=dd;CB.me={x,y};$('chint').textContent='';cDraw();
+}
+function cEnd(){
+  if(!CB)return;CB.turns.push(CB.dT);cLog(`Fin del turno ${CB.turn}: ${f1(CB.dT)} de daño.`);
+  CB.buffs=CB.buffs.filter(f=>f.left<0||--f.left>0);
+  for(const k in CB.cd)if(CB.cd[k]>0)CB.cd[k]--;
+  for(const f of CB.foes)for(const [s2,l] of [...f.st])if(l>0){if(l<=1)f.st.delete(s2);else f.st.set(s2,l-1)}
+  CB.turn++;CB.dT=0;CB.pa=Math.max(1,v('cpa'));CB.pm=Math.max(0,v('cpm'));CB.used={};CB.usedT={};CB.sel=null;
+  cLog(`<span class="tn">Turno ${CB.turn}</span>`);cDraw();
+}
+function cDraw(){
+  if(!CB)return;const sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
+  for(let x=0;x<CN;x++)for(let y=0;y<CN;y++){
+    const [X,Y]=iso(x,y),dd=md(CB.me,{x,y}),foe=CB.foes.some(f=>f.x===x&&f.y===y),me=!dd;let c='cell'+((x+y)%2?' alt':'');
+    if(sel){if(dd>=sel.g.r[0]&&dd<=sel.g.r[1])c+=' rg'+(foe?' ok':'')}else if(!me&&!foe&&dd<=CB.pm)c+=' mv';
+    h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
+  }
+  const toks=[...CB.foes.map(f=>({...f,t:'f'})),{...CB.me,t:'m'}].sort((p,q)=>p.x+p.y-q.x-q.y);
+  for(const t of toks){const [X,Y]=iso(t.x,t.y);
+    h+=`<g class="tok"><ellipse cx="${X}" cy="${Y}" rx="20" ry="9" fill="#0005"/>`+(t.t==='m'
+      ?`<circle cx="${X}" cy="${Y-22}" r="18" fill="var(--sup)" stroke="#fff" stroke-width="2"/><text x="${X}" y="${Y-16}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">Tú</text>`
+      :`<path d="M${X-15},${Y-4} Q${X-19},${Y-34} ${X},${Y-44} Q${X+19},${Y-34} ${X+15},${Y-4} Z" fill="#a8743f" stroke="#5c3b1b" stroke-width="2"/><text x="${X}" y="${Y-18}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${t.i}</text>${t.dmg?`<text x="${X}" y="${Y+22}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${f1(t.dmg)}</text>`:''}`)+'</g>'}
+  $('cbd').innerHTML=h;
+  $('cpv').textContent=f1(CB.a0.hp);$('cpaN').textContent=CB.pa;$('cpmN').textContent=CB.pm;
+  $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=CB.cd[o.s.id];
+    return `<button data-i="${i}" class="${o.wpn?'wp':''}" style="${o.wpn?itemBg(o.s.it,44):spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${o.g.r[0]}–${o.g.r[1]}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${cd>0?`<span class="cd">${cd}</span>`:''}</button>`}).join('');
+  $('cbuf').innerHTML=CB.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('');
+  const nT=CB.turns.length+(CB.dT>0?1:0);
+  $('mT').textContent=f1(CB.dT);$('mC').textContent=f1(CB.tot);$('mA').textContent=f1(nT?CB.tot/nT:0);$('mB').textContent=f1(Math.max(CB.dT,...CB.turns,0));
 }
 
 // --- interfaz ---
@@ -636,7 +832,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
     if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
   EQ[sk]=id;pkClose();eqRender()}
 
-function route(){const e=location.hash==='#equipo';$('vE').hidden=!e;$('vD').hidden=e;$('nE').setAttribute('aria-current',e?'page':'false');$('nD').setAttribute('aria-current',e?'false':'page');if(e)eqRender();else render()}
+function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c)cInit()}}
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
@@ -665,7 +861,7 @@ function toggle(id){open.has(id)?open.delete(id):open.add(id);render()}
 
 resUI();
 for(const [id,f] of Object.entries(LBL)){const l=document.querySelector(`label[for="${id}"]`);if(l){l.querySelector('.el')?.remove();l.insertAdjacentHTML('afterbegin',img(f))}}
-document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk'))return;if(t.closest('#opt')){save();return}if(t.dataset.st){const id=+t.dataset.st;t.checked?ST.add(id):ST.delete(id);render();return}if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk,#vC'))return;if(t.closest('#opt')){save();return}if(t.dataset.st){const id=+t.dataset.st;t.checked?ST.add(id):ST.delete(id);render();return}if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
 $('mg').addEventListener('change',fillGrade);
 $('mlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMon(M.find(m=>m[0]==b.dataset.id))});
 $('tb').addEventListener('click',e=>{const t=e.target.closest('tr.row');if(t)toggle(+t.dataset.id)});
@@ -691,6 +887,10 @@ for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListe
 $('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
 window.addEventListener('hashchange',route);
 $('obtn').addEventListener('click',optimize);
+$('cbd').addEventListener('click',e=>{const p=e.target.closest('[data-x]');if(p&&CB)cClick(+p.dataset.x,+p.dataset.y)});
+$('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&CB)cPick(+b.dataset.i)});
+$('cend').addEventListener('click',cEnd);$('crst').addEventListener('click',()=>cInit(true));
+for(const id of ['ctg','cn','cpa','cpm','cvar'])$(id).addEventListener('input',()=>cInit(true));
 for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
 
 async function getJSON(u,lbl){
