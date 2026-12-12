@@ -155,6 +155,7 @@ dialog#pk[open]{display:flex;flex-direction:column}
 .pdet .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .btn{border:1px solid var(--line2);background:var(--panel);border-radius:10px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:700;transition:background .15s,border-color .15s}
 .btn:hover{background:var(--hov);border-color:var(--sup)}
+#cplace[aria-pressed=true]{background:var(--sup);border-color:var(--sup);color:light-dark(#fff,#14112a)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accI);box-shadow:0 2px 0 light-dark(#c98a12,#b8861f)}
 .btn.pri:hover{background:light-dark(#f5bd4a,#f7c968)}
 .btn.pri:active{transform:translateY(1px);box-shadow:none}
@@ -178,6 +179,7 @@ pre,.scroll{overflow-x:auto}
 .cell.rg{fill:light-dark(#f8d3ad,#5a3418)}
 .cell.rg.ok{fill:light-dark(#ee9850,#a3521f)}
 .cell:hover{stroke:var(--sup);stroke-width:2.5}
+.cell.pl{fill:light-dark(#dcd6f6,#3a3270)}.cell.pk{fill:var(--acc)}
 .cell.zn{fill:light-dark(#d8432c,#c0392b)}
 .obt{fill:light-dark(#8b86a3,#5a5486)}.obl{fill:light-dark(#6b6687,#433e6b)}.obr{fill:light-dark(#57526f,#35305a)}
 .tok.dead{opacity:.35}
@@ -419,11 +421,9 @@ pre,.scroll{overflow-x:auto}
 <div class="cbar">
 <div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
 <div class="f"><label for="cn">Muñecos</label><input id="cn" type="number" min="1" max="4" value="1"></div>
-<div class="f"><label for="cpa">PA por turno</label><input id="cpa" type="number" min="1" max="30" value="12"></div>
-<div class="f"><label for="cpm">PM por turno</label><input id="cpm" type="number" min="0" max="20" value="6"></div>
-<div class="f"><label for="cpo">Alcance +</label><input id="cpo" type="number" min="0" max="12" value="0"></div>
-<div class="f"><label for="chp">PV del muñeco</label><input id="chp" type="number" min="1" value="100000"></div>
+<input id="cpa" type="hidden" value="12"><input id="cpm" type="hidden" value="6"><input id="cpo" type="hidden" value="0"><input id="chp" type="hidden" value="100000">
 <label class="chk"><input id="cvar" type="checkbox" checked> Una variante de cada par</label>
+<button class="btn" id="cplace" aria-pressed="false">Colocar muñecos</button>
 </div>
 <div class="tl" id="ctl"></div>
 <div class="board"><svg id="cbd" viewBox="0 0 900 470" role="img" aria-label="Tablero de combate"></svg></div>
@@ -434,7 +434,7 @@ pre,.scroll{overflow-x:auto}
 </div>
 <div class="sub" id="chint" aria-live="polite"></div>
 <div class="bufs" id="cbuf"></div>
-<p class="note">Elige un hechizo y toca una casilla naranja para lanzarlo (al pasar el ratón ves la zona en rojo). Los bloques de piedra cortan la línea de visión. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Las características salen de la pestaña Daño (y de tu equipo si lo usas), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
+<p class="note">Elige un hechizo y toca una casilla naranja para lanzarlo (al pasar el ratón ves la zona en rojo). Los bloques de piedra cortan la línea de visión. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
 </section>
 <aside>
 <section class="p">
@@ -676,7 +676,9 @@ function showCombo(X,best){
 
 // --- simulador de combate ---
 const CN=13,TW=64,TH=32,OX=450,OY=40,FPOS=[[6,4],[3,5],[9,5],[6,2]],OBST=[[2,9],[10,9],[9,2],[3,2],[8,7],[4,7]];
-let CB=null,cFirst=true,cHover=null;
+let CB=null,cFirst=true,cHover=null,cPlace=false,cPk=0,cFP=null;
+function fPos(n,me,obs){const out=[],tk=new Set([...obs,me.x+','+me.y]);for(let i=0;i<n;i++){let p=cFP&&cFP[i];if(!p||tk.has(p.join(',')))p=FPOS.find(q=>!tk.has(q.join(',')));tk.add(p.join(','));out.push(p)}return out}
+function cPlaceMode(on){cPlace=on;cPk=0;const b=$('cplace');b.setAttribute('aria-pressed',on);b.textContent=on?'Listo':'Colocar muñecos';if(CB){if(on){CB.sel=null;cHover=null}$('chint').textContent=on?'Toca un muñeco para elegirlo y después una casilla libre para llevarlo allí. Pulsa «Listo» al terminar.':'';cDraw()}}
 const iso=(x,y)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2+TH/2];
 const md=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
 const cl=a=>({...a,el:a.el?[...a.el]:undefined,rp:a.rp?[...a.rp]:undefined,rf:a.rf?[...a.rf]:undefined});
@@ -730,7 +732,7 @@ function zone(z,cx,cy){
 function cInit(force){
   if(!H)return;
   const c=curClass(),key=c.id+'|'+v('lvl');
-  if(cFirst){cFirst=false;$('cpa').value=Math.max(1,v('pa'))||12;if($('ue').checked&&E){const {t}=totals();$('cpm').value=t[23]||6;$('cpo').value=t[19]||0}}
+  {cFirst=false;$('cpa').value=Math.max(1,v('pa'))||12;const eq=$('ue').checked&&E?totals().t:null;$('cpm').value=eq?(eq[23]||6):6;$('cpo').value=eq?(eq[19]||0):0}
   if(CB&&!force&&CB.key===key){cDraw();return}
   const tg=$('ctg').value,d0=tg==='m'?dfn():{rp:[0,0,0,0,0],rf:[0,0,0,0,0],rc:0,rm:0,pj:false,hp:0},a0=att();applyStates(a0,d0,true);
   a0.pd=$('ue').checked&&E?(totals().t[84]||0):0;
@@ -738,7 +740,7 @@ function cInit(force){
   const pairOf={};if($('cvar').checked)for(const [x,y] of c.pairs){pairOf[x]=y;pairOf[y]=x}
   const n=Math.min(4,Math.max(1,v('cn'))),L=cSpells(),cd={};for(const o of L)if(o.g&&o.g.ic)cd[o.s.id]=o.g.ic;
   CB={key,a0,d0,pr,pairOf,L,turn:1,pa:Math.max(1,v('cpa')),pm:Math.max(0,v('cpm')),po:v('cpo'),me:{x:6,y:10},obs:new Set(OBST.map(p=>p.join(','))),
-    foes:FPOS.slice(0,n).map(([x,y],i)=>({x,y,i:i+1,dmg:0,hp:hp0,hp0,st:new Map()})),buffs:[],cd,used:{},usedT:{},lock:new Set(),sel:null,dT:0,tot:0,turns:[],log:[]};
+    foes:fPos(n,{x:6,y:10},OBST.map(p=>p.join(','))).map(([x,y],i)=>({x,y,i:i+1,dmg:0,hp:hp0,hp0,st:new Map()})),buffs:[],cd,used:{},usedT:{},lock:new Set(),sel:null,dT:0,tot:0,turns:[],log:[]};
   $('csub').textContent=`${c.n} nivel ${v('lvl')} contra ${tg==='m'&&mon?mon[1]+' (grado '+(+$('mg').value+1)+')':'muñecos sin resistencias'}${ST.size?' · '+ST.size+' estado'+(ST.size>1?'s':'')+' marcado'+(ST.size>1?'s':''):''}`;
   cLog('<span class="tn">Turno 1</span>');cDraw();
 }
@@ -826,12 +828,14 @@ function cCast(o,x,y){
   cLog(msg);CB.sel=null;cHover=null;$('chint').textContent='';cDraw();
 }
 function cPick(i){
+  if(cPlace)cPlaceMode(false);
   const o=CB.L[i];if(!o||o.sep)return;const w=cWhy(o);if(w){$('chint').textContent=w;return}
   if(o.self){cCast(o,CB.me.x,CB.me.y);return}
   CB.sel=CB.sel===i?null:i;const [r0,r1]=CB.sel===null?[0,0]:cRange(o);
   $('chint').textContent=CB.sel===null?'':`${o.s.n}: alcance ${r0}–${r1}${o.g.line?' · en línea':''}${o.g.diag?' · en diagonal':''}${o.g.los?'':' · sin línea de visión'}. Toca una casilla naranja.`;cDraw();
 }
 function cClick(x,y){
+  if(cPlace){const fi=CB.foes.findIndex(f=>f.x===x&&f.y===y);if(fi>=0){cPk=fi;cDraw();return}if(occ(x,y))return;const f=CB.foes[cPk];if(f){f.x=x;f.y=y;cFP=CB.foes.map(g=>[g.x,g.y]);cPk=(cPk+1)%CB.foes.length;cDraw()}return}
   if(CB.sel!==null){const o=CB.L[CB.sel];if(canTarget(o,x,y))cCast(o,x,y);else{CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}return}
   if(occ(x,y))return;
   const dd=md(CB.me,{x,y});if(dd>CB.pm){$('chint').textContent='No tienes PM suficientes.';return}
@@ -853,7 +857,8 @@ function cDraw(){
   for(let x=0;x<CN;x++)for(let y=0;y<CN;y++){
     const [X,Y]=iso(x,y),k=x+','+y,dd=md(CB.me,{x,y}),foe=CB.foes.some(f=>f.hp>0&&f.x===x&&f.y===y),me=!dd;let c='cell'+((x+y)%2?' alt':'');
     if(CB.obs.has(k))continue;
-    if(sel){if(canTarget(sel,x,y))c+=' rg'+(foe?' ok':'')}else if(!me&&!occ(x,y)&&dd<=CB.pm)c+=' mv';
+    if(cPlace){const fi=CB.foes.findIndex(f=>f.x===x&&f.y===y);if(fi===cPk)c+=' pk';else if(!occ(x,y))c+=' pl'}
+    else if(sel){if(canTarget(sel,x,y))c+=' rg'+(foe?' ok':'')}else if(!me&&!occ(x,y)&&dd<=CB.pm)c+=' mv';
     if(zc.has(k))c+=' zn';
     h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
   }
@@ -1088,9 +1093,9 @@ $('cmute').addEventListener('click',()=>{cMute=!cMute;localStorage.setItem('doco
 document.addEventListener('keydown',e=>{if($('vC').hidden||!CB||e.target.matches('input,select,textarea')||$('pk').open)return;
   if(e.code==='Space'||e.key===' '){e.preventDefault();if(!e.repeat)$('cend').click();return}
   if(e.key==='Escape'){CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}
-  else if(/^[1-9]$/.test(e.key)){const L=CB.L.map((o,i)=>[o,i]).filter(([o])=>!o.sep);const p=L[+e.key-1];if(p)cPick(p[1])}});$('crst').addEventListener('click',()=>cInit(true));
+  else if(/^[1-9]$/.test(e.key)){const L=CB.L.map((o,i)=>[o,i]).filter(([o])=>!o.sep);const p=L[+e.key-1];if(p)cPick(p[1])}});$('crst').addEventListener('click',()=>cInit(true));$('cplace').addEventListener('click',()=>cPlaceMode(!cPlace));
 $('cbd').addEventListener('mouseover',e=>{const p=e.target.closest('[data-x]');if(p)cOver(+p.dataset.x,+p.dataset.y)});
-for(const id of ['ctg','cn','cpa','cpm','cvar','cpo','chp'])$(id).addEventListener('input',()=>cInit(true));
+for(const id of ['ctg','cn','cvar'])$(id).addEventListener('input',()=>cInit(true));
 for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
 
 async function getJSON(u,lbl){
