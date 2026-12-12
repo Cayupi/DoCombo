@@ -101,17 +101,43 @@ tbody tr.row:first-child td{background:light-dark(#fdf6e3,#2a2416)}
 .si{width:20px;height:20px;vertical-align:-5px;margin-right:6px;flex:none}
 label .si{width:18px;height:18px;vertical-align:-4px;margin-right:4px}
 main[hidden]{display:none}
-#vE{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
-@media(max-width:900px){#vE{grid-template-columns:minmax(0,1fr)}}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.slot{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;padding:10px;border:1px dashed var(--line2);border-radius:12px;min-height:72px;cursor:pointer;background:var(--raise);transition:border-color .15s,background .15s}
+#vE{max-width:1400px;grid-template-columns:minmax(0,330px) minmax(0,1fr) minmax(0,420px);grid-template-areas:"l c r";align-items:start}
+.eqL{grid-area:l}.eqC{grid-area:c}.eqR{grid-area:r}
+@media(max-width:1250px){#vE{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"c c" "l r"}}
+@media(max-width:760px){#vE{grid-template-columns:minmax(0,1fr);grid-template-areas:"c" "l" "r"}}
+#vE section.p{padding:14px 16px}
+.sh{font-size:13px;font-weight:600;color:var(--sup);margin:16px 0 6px;padding:0 0 6px 10px;border-bottom:1px solid var(--line);position:relative}
+.sh::before{content:"";position:absolute;left:0;top:2px;bottom:8px;width:3px;border-radius:2px;background:var(--acc)}
+#vE .sh:first-child{margin-top:2px}
+.sl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.sr{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:14px;min-height:30px}
+.sr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr b{font-variant-numeric:tabular-nums;font-weight:700}
+.sr .si{width:18px;height:18px;margin:0}
+.sr.z{color:var(--mute)}.sr.z b{font-weight:500}.sr.z .si{opacity:.6}
+.crh,.cr{display:grid;grid-template-columns:minmax(0,1fr) 72px 52px;gap:8px;align-items:center}
+.crh{font-size:12px;color:var(--mute);padding-bottom:2px}.crh span{text-align:end}
+.cr{padding:3px 0;font-size:14px}
+.cr .cn{display:flex;align-items:center;gap:6px}.cr .si{width:18px;height:18px;margin:0}
+.cr input{min-height:34px;padding:4px 8px;font-size:15px;text-align:end}
+.cr b{text-align:end;font-variant-numeric:tabular-nums}
+#sC2{margin-top:4px;grid-template-columns:minmax(0,1fr)}
+.eqL .chk{min-height:40px;font-size:14px}
+.slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,auto);gap:8px;max-width:600px;margin-inline:auto}
+@media(max-width:500px){.slots{gap:5px}.slot .t{font-size:9px;overflow-wrap:anywhere}.slot{padding:2px;border-radius:9px}.slot .ii{transform:scale(.85)}}
+.slot{all:unset;box-sizing:border-box;aspect-ratio:1;display:grid;place-items:center;position:relative;border:1px dashed var(--line2);border-radius:12px;cursor:pointer;background:var(--raise);transition:border-color .15s,background .15s;text-align:center;padding:4px}
 .slot:hover{border-color:var(--sup);background:var(--supS)}
-.slot.on{border-style:solid;border-color:light-dark(#b6addf,#4b4385);background:var(--panel);box-shadow:inset 3px 0 0 var(--sup)}
+.slot.on{border-style:solid;border-color:light-dark(#b6addf,#4b4385);background:var(--panel);box-shadow:inset 0 -3px 0 var(--sup)}
 .slot:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
-.slot .t{font-size:12px;color:var(--mute)}.slot .nm2{font-weight:700;font-size:14px;line-height:1.2}
+.slot .t{font-size:11px;line-height:1.15;color:var(--mute)}
+.slot .lv{position:absolute;right:5px;bottom:4px;font-size:11px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
 .ii{width:48px;height:48px;flex:none;border-radius:10px;background-color:var(--line);background-repeat:no-repeat;background-size:768px auto}
-.tot{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 20px}
-.tot div{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+.slot .ii{background-color:transparent}
+.eqmid{grid-area:1/2/6/6;border:1px solid var(--line);border-radius:12px;padding:14px;background:radial-gradient(120% 90% at 50% 0%,var(--supS),transparent 70%),var(--raise);display:flex;flex-direction:column;gap:6px;overflow:auto}
+.who{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 10px;border-bottom:1px solid var(--line)}
+.who b{font-family:var(--fd);font-weight:600;font-size:22px}
+.who span{font-size:13px;color:var(--mute)}
+.eqmid .grp{margin:6px 0 0}
 .tot b{font-variant-numeric:tabular-nums}
 .grp{margin:18px 0 4px;font-size:14px;color:var(--sup);font-family:var(--fd);font-weight:600}
 .set{font-size:14px;margin:6px 0}.set b{color:var(--sup)}
@@ -390,28 +416,29 @@ pre,.scroll{overflow-x:auto}
 </main>
 
 <main id="vE" hidden>
-<section class="p">
+<section class="p eqL">
+<h3 class="sh">Principales</h3>
+<div class="sl" id="sP"></div>
+<h3 class="sh">Características</h3>
+<div class="crh"><span></span><span>Puntos</span><span>Total</span></div>
+<div class="cr"><span class="cn" data-c="11">Vitalidad</span><input id="bV" type="number" min="0" value="0" aria-label="Vitalidad: puntos invertidos"><b id="tbV">0</b></div><div class="cr"><span class="cn" data-c="12">Sabiduría</span><input id="bW" type="number" min="0" value="0" aria-label="Sabiduría: puntos invertidos"><b id="tbW">0</b></div><div class="cr"><span class="cn" data-c="10">Fuerza</span><input id="bF" type="number" min="0" value="0" aria-label="Fuerza: puntos invertidos"><b id="tbF">0</b></div><div class="cr"><span class="cn" data-c="15">Inteligencia</span><input id="bI" type="number" min="0" value="0" aria-label="Inteligencia: puntos invertidos"><b id="tbI">0</b></div><div class="cr"><span class="cn" data-c="13">Suerte</span><input id="bS" type="number" min="0" value="0" aria-label="Suerte: puntos invertidos"><b id="tbS">0</b></div><div class="cr"><span class="cn" data-c="14">Agilidad</span><input id="bA" type="number" min="0" value="0" aria-label="Agilidad: puntos invertidos"><b id="tbA">0</b></div>
+<div class="sl" id="sC2"></div>
+<label class="chk"><input id="scr" type="checkbox" checked> Pergaminos (+100 en cada una)</label>
+<p class="sub" id="pts"></p>
+<h3 class="sh">Secundarias</h3>
+<div class="sl" id="sS"></div>
+</section>
+<section class="p eqC">
 <div class="top"><h2>Equipo</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="roll" style="width:auto" aria-label="Jet de los objetos"><option value="max">Jet máximo</option><option value="avg">Jet medio</option><option value="min">Jet mínimo</option></select><button class="btn" id="clr">Vaciar</button></div></div>
 <div class="slots" id="slots"></div>
-<p class="warn" id="ew"></p>
-<div class="grp">Bonus de set</div>
-<div id="sets" class="sub">Sin sets activos.</div>
+<p class="note">Toca una casilla para elegir el objeto. Nivel y clase se toman de la pestaña Daño; marca «Usar mi equipamiento» allí para calcular con estas características.</p>
 </section>
-<section class="p">
-<h2>Personaje</h2>
-<div class="g3">
-<div class="f"><label for="bV">Vitalidad</label><input id="bV" type="number" min="0" value="0"></div>
-<div class="f"><label for="bW">Sabiduría</label><input id="bW" type="number" min="0" value="0"></div>
-<div class="f"><label for="bF">Fuerza</label><input id="bF" type="number" min="0" value="0"></div>
-<div class="f"><label for="bI">Inteligencia</label><input id="bI" type="number" min="0" value="0"></div>
-<div class="f"><label for="bS">Suerte</label><input id="bS" type="number" min="0" value="0"></div>
-<div class="f"><label for="bA">Agilidad</label><input id="bA" type="number" min="0" value="0"></div>
-</div>
-<label class="chk"><input id="scr" type="checkbox" checked> Pergaminos de características (+100 en cada una)</label>
-<p class="sub" id="pts"></p>
-<div class="grp">Características totales</div>
-<div class="tot" id="tot"></div>
-<p class="note">Nivel y clase se toman de la pestaña Daño. Marca «Usar mi equipamiento» allí para calcular con estas características.</p>
+<section class="p eqR">
+<h3 class="sh">Daños</h3>
+<div class="sl" id="sD"></div>
+<h3 class="sh">Resistencias</h3>
+<div class="sl" id="sR"></div>
+<div id="sOw"><h3 class="sh">Otras</h3><div class="sl" id="sO"></div></div>
 </section>
 </main>
 <main id="vC" hidden>
@@ -916,6 +943,11 @@ const SLOTS=[['amu','Amuleto',[1]],['som','Sombrero',[16]],['cap','Capa',[17]],[
 const BASEK=[['bV',11],['bW',12],['bF',10],['bI',15],['bS',13],['bA',14]];
 const GROUPS=[['Principales',[0,1,23,19,26,11,12,10,15,13,14,44,48]],['Daño',[25,16,86,18,92,88,89,90,91,84,49,31,123,122,125,120,107]],['Resistencias',[37,33,34,35,36,58,54,55,56,57,87,85,124,121,141,142]],['Otras',[]]];
 let E=null,IT=new Map(),EQ={},pkSlot=null;
+const EQS={P:[[0,'PdV'],[48,'Prospección'],[1,'PA'],[23,'PM'],[44,'Iniciativa'],[18,'% Crítico'],[26,'Invocaciones'],[19,'Alcance']],
+ C:[[25,'Potencia'],[107,'% Daños finales']],
+ S:[[78,'Huida'],[79,'Placaje'],[27,'Esquiva PA'],[82,'Retiro PA'],[28,'Esquiva PM'],[83,'Retiro PM'],[40,'Pods'],[49,'Curas']],
+ D:[[92,'Neutrales'],[86,'Críticos'],[88,'Tierra'],[84,'Empuje'],[89,'Fuego'],[122,'% Armas'],[90,'Agua'],[123,'% Hechizos'],[91,'Aire'],[125,'% Cuerpo a cuerpo'],[16,'Daños'],[120,'% Distancia']],
+ R:[[58,'Neutral'],[37,'% Neutral'],[54,'Tierra'],[33,'% Tierra'],[55,'Fuego'],[34,'% Fuego'],[56,'Agua'],[35,'% Agua'],[57,'Aire'],[36,'% Aire'],[87,'Críticos'],[124,'% Cuerpo a cuerpo'],[85,'Empuje'],[121,'% Distancia'],[141,'% Hechizos'],[142,'% Armas']]};
 function itemBg(it,sz){const k=sz/48;return `background-image:url(ii/t${it[2]}.webp);background-size:${768*k}px auto;background-position:${-(it.ix%16)*sz}px ${-Math.floor(it.ix/16)*sz}px`}
 function roll(lo,hi){const m=$('roll').value;if(hi===lo||!hi)return lo;const a=Math.min(lo,hi),b=Math.max(lo,hi);return m==='min'?a:m==='avg'?Math.floor((a+b)/2):b}
 function eqItems(){return SLOTS.map(([k])=>EQ[k]&&IT.get(EQ[k])).filter(Boolean)}
@@ -934,7 +966,10 @@ function cost(x){let c=0;for(let i=0;i<x;i++)c+=i<100?1:i<200?2:i<300?3:4;return
 function eqRender(){
   if(!E)return;
   fixPrisma();
-  $('slots').innerHTML=SLOTS.map(([k,n])=>{const it=EQ[k]&&IT.get(EQ[k]);return `<button class="slot${it?' on':''}" data-k="${k}">${it?`<span class="ii" style="${itemBg(it,48)}"></span>`:'<span class="ii"></span>'}<span><span class="t">${n}</span><br><span class="nm2">${it?esc(it[1]):'Vacío'}</span>${it?`<br><span class="t">nivel ${it[3]}</span>`:''}</span></button>`}).join('');
+  const SPOS={amu:[1,1],an1:[1,2],an2:[1,3],cin:[1,4],bot:[1,5],som:[6,1],cap:[6,2],arm:[6,3],esc:[6,4],mas:[6,5],d1:[1,6],d2:[2,6],d3:[3,6],d4:[4,6],d5:[5,6],d6:[6,6]},SSH={mas:'Montura',d1:'Prisma o dofus',d2:'Dofus',d3:'Dofus',d4:'Dofus',d5:'Dofus',d6:'Dofus'};
+  const cl=curClass();
+  $('slots').innerHTML=SLOTS.map(([k,n])=>{const it=EQ[k]&&IT.get(EQ[k]),[gx,gy]=SPOS[k],lb=it?`${n}: ${it[1]}, nivel ${it[3]}`:`${n}: vacío`;return `<button class="slot${it?' on':''}" data-k="${k}" style="grid-area:${gy}/${gx}" title="${esc(lb)}" aria-label="${esc(lb)}">${it?`<span class="ii" style="${itemBg(it,48)}"></span><span class="lv">${it[3]}</span>`:`<span class="t">${SSH[k]||n}</span>`}</button>`}).join('')+
+   `<div class="eqmid"><div class="who"><b>${esc(cl?cl.n:'')}</b><span>Nivel ${v('lvl')}</span></div><div class="grp">Bonus de set</div><div id="sets" class="sub"></div><p class="warn" id="ew"></p></div>`;
   const w=EQ.arm&&IT.get(EQ.arm),warn=[];
   if(w&&w[8]&&w[8][5]&&EQ.esc)warn.push('El arma es a dos manos: no se puede llevar escudo.');
   const lvl=v('lvl');for(const it of eqItems())if(it[3]>lvl)warn.push(`${it[1]} requiere nivel ${it[3]}.`);
@@ -943,10 +978,11 @@ function eqRender(){
   $('sets').innerHTML=act.length?act.map(([st,cnt,b])=>`<div class="set"><b>${esc(st[1])}</b> (${cnt} piezas): ${b.map(([c,x])=>`${si(c)}${x>0?'+':''}${x} ${esc(E.chars[c]||c)}`).join(', ')||'sin bonus'}</div>`).join(''):'Sin sets activos.';
   const used=BASEK.reduce((s,[id,c])=>s+(c===11?Math.max(0,v(id)):c===12?3*Math.max(0,v(id)):cost(Math.max(0,v(id)))),0),avail=(lvl-1)*5;
   $('pts').textContent=`Puntos de característica: ${used} de ${avail} usados${used>avail?' (te pasas)':''}.`;
-  const seen=new Set();let h='';
-  for(const [g,ids] of GROUPS){const list=g==='Otras'?Object.keys(t).map(Number).filter(c=>!seen.has(c)&&t[c]):ids.filter(c=>c in t||[0,1,23].includes(c));list.forEach(c=>seen.add(c));if(!list.length)continue;
-    h+=`<div class="grp" style="grid-column:1/-1">${g}</div>`+list.map(c=>`<div><span>${si(c)}${esc(E.chars[c]||('#'+c))}</span><b>${(t[c]||0).toLocaleString('es')}</b></div>`).join('')}
-  $('tot').innerHTML=h;
+  const seen=new Set(),row=([c,n])=>{seen.add(c);const x=t[c]||0;return `<div class="sr${x?'':' z'}">${si(c)}<span>${n}</span><b>${x.toLocaleString('es')}</b></div>`};
+  $('sP').innerHTML=EQS.P.map(row).join('');$('sC2').innerHTML=EQS.C.map(row).join('');$('sS').innerHTML=EQS.S.map(row).join('');$('sD').innerHTML=EQS.D.map(row).join('');$('sR').innerHTML=EQS.R.map(row).join('');
+  document.querySelectorAll('.cn[data-c]').forEach(e=>{if(!e.dataset.i){e.dataset.i=1;e.innerHTML=si(+e.dataset.c)+e.textContent}});
+  for(const [id,c] of BASEK){seen.add(c);$('t'+id).textContent=(t[c]||0).toLocaleString('es')}
+  const oth=Object.keys(t).map(Number).filter(c=>!seen.has(c)&&t[c]&&E.chars[c]);$('sOw').hidden=!oth.length;$('sO').innerHTML=oth.map(c=>row([c,E.chars[c]])).join('');
   applyEq();saveEq();
 }
 function applyEq(){
