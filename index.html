@@ -127,6 +127,20 @@ dialog#pk[open]{display:flex;flex-direction:column}
 details{margin-top:14px;font-size:14px;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
 pre,.scroll{overflow-x:auto}
+.col{display:grid;gap:18px;align-content:start}
+.ests{display:grid;gap:2px;max-height:340px;overflow:auto}
+.ests label{display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:400;font-size:14px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.ests label input{width:20px;height:20px;min-height:0;flex:none}
+.ests .ico{margin:0}
+.ests b{font-weight:700}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+@media(max-width:600px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.combo{list-style:none;margin:10px 0 0;padding:0;counter-reset:c}
+.combo li{display:grid;grid-template-columns:2em 32px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);counter-increment:c;font-size:15px}
+.combo li::before{content:counter(c);font-family:Fredoka,sans-serif;color:var(--acc);font-size:18px;text-align:center}
+.combo .ico{margin:0}
+.combo .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{height:8px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:10px}.prog i{display:block;height:100%;background:var(--sup);width:0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}}
 </style>
 </head>
@@ -176,6 +190,12 @@ pre,.scroll{overflow-x:auto}
 </section>
 
 <section class="p">
+<h2>Estados</h2>
+<p class="sub" style="margin:0 0 6px">Marca los estados que tienes activos (por ejemplo, Potencia del Yopuka). Sus bonus se suman a tus características y las bajadas de resistencia se aplican al objetivo.</p>
+<div id="ests" class="ests"></div>
+</section>
+
+<section class="p">
 <h2>Objetivo</h2>
 <div class="f"><label for="ms">Buscar monstruo</label><input id="ms" type="search" placeholder="Jalató, Tofu, Kralamar…" autocomplete="off"></div>
 <ul id="mlist" role="listbox"></ul>
@@ -192,6 +212,7 @@ pre,.scroll{overflow-x:auto}
 </section>
 </aside>
 
+<div class="col">
 <section class="p" id="out">
 <div class="top">
 <div><h2 id="ttl">Hechizos</h2><div class="sub" id="tsub"></div></div>
@@ -212,6 +233,30 @@ pre,.scroll{overflow-x:auto}
 <p>Supuestos sin confirmar: los % del atacante se multiplican entre sí; c/c = distancia 1; el robo de vida cura la mitad; el daño por % de PV del lanzador no usa características; si la máscara de objetivo no indica enemigos, se toma la primera línea de daño.</p>
 </details>
 </section>
+
+<section class="p" id="opt">
+<div class="top"><div><h2>Optimizador de combo</h2><div class="sub">Algoritmo genético: busca la secuencia de hechizos con más daño en un turno dentro de tus PA.</div></div><div class="kpi" id="okpi"></div></div>
+<div class="g4">
+<div class="f"><label for="pa">PA disponibles</label><input id="pa" type="number" min="1" max="30" value="12"></div>
+<div class="f"><label for="ogen">Generaciones</label><input id="ogen" type="number" min="5" max="2000" value="150"></div>
+<div class="f"><label for="opop">Población</label><input id="opop" type="number" min="20" max="1000" value="200"></div>
+<button class="btn pri" id="obtn">Buscar combo</button>
+</div>
+<div class="tabs" style="margin:8px 0 0">
+<label class="chk"><input id="oV" type="checkbox" checked> Respetar variantes (una de cada par)</label>
+<label class="chk"><input id="oR" type="checkbox" checked> Solo hechizos al alcance</label>
+<label class="chk"><input id="oG" type="checkbox"> Incluir hechizos generales</label>
+</div>
+<div class="prog" aria-hidden="true"><i id="obar"></i></div>
+<div id="oprog" class="sub" aria-live="polite" style="margin-top:6px">Pulsa «Buscar combo» para empezar.</div>
+<ol id="ores" class="combo"></ol>
+<details><summary>Qué tiene en cuenta</summary>
+<p>Cada generación evalúa una población de combos, conserva los mejores y crea nuevos cruzándolos y mutándolos. Se respetan el coste en PA, los usos por turno y por objetivo, los hechizos con recarga (una vez por turno), las variantes y el alcance.</p>
+<p>Los hechizos que lanzas durante el turno aplican sus estados a los hechizos siguientes: características, potencia, daños, % de daños finales, PA extra, bonus de daño del propio hechizo (por ejemplo, Acumulación) y bajadas de resistencia del objetivo. El daño es el esperado (media del jet y probabilidad de crítico).</p>
+<p>Supuestos: no se cuentan las penalizaciones de PA del turno siguiente, ni los efectos que dependen de otro estado, empujes o invocaciones. El arma se usa como mucho una vez por turno.</p>
+</details>
+</section>
+</div>
 </main>
 
 <main id="vE" hidden>
@@ -270,10 +315,10 @@ const si=c=>img(CI[c],E&&E.chars[c]);
 const LBL={str:'tx_strength',int:'tx_intelligence',cha:'tx_chance',agi:'tx_agility',pow:'puissance',dmg:'tx_damage',cdmg:'tx_criticalDamage',cc:'tx_crit',eN:'tx_res_neutral',eT:'tx_res_earth',eF:'tx_res_fire',eW:'tx_res_water',eA:'tx_res_air',hp:'tx_health',pS:'tx_spellDamage',pM:'tx_meleeDamage',pR:'tx_distanceDamage',pF:'dmgEnvoyes',pW:'tx_weaponDamage',rc:'tx_criticalReduction',rm:'tx_res_melee',mhp:'tx_health',bV:'tx_health',bW:'tx_carac_wisdom',bF:'tx_strength',bI:'tx_intelligence',bS:'tx_chance',bA:'tx_agility'};
 const DMG={100:0,97:1,99:2,96:3,98:4},STEAL={95:0,92:1,94:2,91:3,93:4},PHP={89:0,86:1,88:2,85:3,87:4},BEST=2822;
 let H=null,M=[],tab='C',mon=null,open=new Set();
-const ids=['lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
+const ids=['pa','ogen','opop','lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
 
 // --- persistencia ---
-function save(){try{const o={};for(const i of [...ids,'clase'])o[i]=$(i).value;o.pj=$('pj').checked;o.mon=mon&&mon.id;o.mg=$('mg').value;localStorage.setItem('cdofus',JSON.stringify(o))}catch(e){}}
+function save(){try{const o={};for(const i of [...ids,'clase'])o[i]=$(i).value;o.pj=$('pj').checked;o.st=[...ST];o.mon=mon&&mon.id;o.mg=$('mg').value;localStorage.setItem('cdofus',JSON.stringify(o))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem('cdofus')||'null')}catch(e){return null}}
 
 // --- motor ---
@@ -315,6 +360,132 @@ function calc(sp,a,d){
   const n=branch(g.e,a,d,false,melee,g,zd),c=branch(g.c.length?g.c:g.e,a,d,true,melee,g,zd);
   const e=(1-p)*n.tot+p*c.tot;
   return{g,p,n,c,e,pa:e/Math.max(1,g.ap),inR:dist>=g.r[0]&&dist<=g.r[1],kill:d.hp>0&&e>0?Math.ceil(d.hp/e):null};
+}
+
+// --- estados y optimizador ---
+const FX={"111":["pa",null,1,"PA"],"112":["dmg",null,1,"de daño"],"115":["cc",null,1,"% crítico"],"118":["str",null,1,"fuerza"],"119":["agi",null,1,"agilidad"],"123":["cha",null,1,"suerte"],"126":["int",null,1,"inteligencia"],"138":["pow",null,1,"potencia (daños generales)"],"145":["dmg",null,-1,"de daño"],"152":["cha",null,-1,"suerte"],"154":["agi",null,-1,"agilidad"],"155":["int",null,-1,"inteligencia"],"157":["str",null,-1,"fuerza"],"168":["pa",null,-1,"PA"],"171":["cc",null,-1,"% crítico"],"186":["pow",null,-1,"potencia"],"215":[null,"rp1",-1,"% resistencia a la tierra"],"216":[null,"rp3",-1,"% resistencia al agua"],"217":[null,"rp4",-1,"% resistencia al aire"],"218":[null,"rp2",-1,"% resistencia al fuego"],"219":[null,"rp0",-1,"% resistencia neutral"],"418":["cdmg",null,1,"de daño crítico"],"419":["cdmg",null,-1,"de daño crítico"],"420":[null,"rc",1,"de resistencia a los críticos"],"421":[null,"rc",-1,"de resistencia a críticos"],"1079":["pa",null,-1,"PA"],"1171":["pF",null,1,"% de daños finales"],"1172":["pF",null,-1,"% de daños finales"],"2800":["pM",null,1,"% daños CaC"],"2802":[null,"rmM",-1,"% resistencia CaC"],"2803":[null,"rmM",1,"% resistencia CaC"],"2804":["pR",null,1,"% daños distancia"],"2805":["pR",null,-1,"% daños distancia"],"2806":[null,"rmR",-1,"% resistencia distancia"],"2812":["pS",null,1,"% daños a los hechizos"]};
+const ST=new Set();let estCache=null;
+function buffsOf(g){
+  if(g._b)return g._b;const b={self:[],foe:[],ap:0,boost:[],dur:0};
+  for(const [eid,lo,hi,val,dur,mask] of g.e){
+    const m=mask.split(',');if(dur===0||m.some(t=>t.length>1))continue;
+    const me=m.some(t=>t==='a'||t==='c'||t==='C'),foe=m.includes('A');
+    if(eid===293){if(me){b.boost.push([lo,val]);b.dur=Math.max(b.dur,dur)}continue}
+    const f=FX[eid];if(!f)continue;const x=f[2]*(hi>lo?(lo+hi)/2:lo);
+    if(f[0]&&me){if(f[0]==='pa'){if(x>0)b.ap+=x}else b.self.push([f[0],x,f[3]]);b.dur=Math.max(b.dur,dur)}
+    if(f[1]&&foe){b.foe.push([f[1],x,f[3]]);b.dur=Math.max(b.dur,dur)}
+  }
+  return g._b=b;
+}
+const hasB=b=>b.self.length||b.foe.length||b.ap||b.boost.length;
+function applyB(a,d,b,melee){
+  for(const [k,x] of b.self){if(k[0]==='e'&&k[1]==='l')a.el[+k[2]]+=x;else a[k]+=x}
+  for(const [k,x] of b.foe){if(k[0]==='r'&&k[1]==='p')d.rp[+k[2]]+=x;else if(k==='rc')d.rc+=x;else if(k==='rmM'){if(melee)d.rm+=x}else if(k==='rmR'){if(!melee)d.rm+=x}}
+}
+function gradeAt(s,lvl){const gs=s.grades.filter(g=>g.pl<=lvl);return gs[gs.length-1]}
+function curClass(){return H.clases.find(c=>c.id==$('clase').value)||H.clases[0]}
+const fs=x=>(x>0?'+':'')+(Math.round(x*10)/10).toLocaleString('es');
+function bText(b,spNames){
+  const t=[...b.self.map(([k,x,l])=>fs(x)+' '+l),...(b.ap?[fs(b.ap)+' PA']:[]),...b.foe.map(([k,x,l])=>fs(x)+' '+l+' al objetivo'),...b.boost.map(([sp,x])=>fs(x)+' daño a '+(spNames[sp]||'el hechizo'))];
+  return t.join(', ');
+}
+function estList(){
+  const c=curClass(),lvl=v('lvl'),key=c.id+'|'+lvl;if(estCache&&estCache.key===key)return estCache.list;
+  const nm={};for(const s of [...c.spells,...H.comunes])nm[s.id]=s.n;const list=[];
+  c.spells.forEach((s,i)=>{const g=gradeAt(s,lvl);if(!g)return;const b=buffsOf(g);if(b.self.length||b.foe.length)list.push({s,g,b,spr:'c'+c.id,ix:i,txt:bText(b,nm)})});
+  H.comunes.forEach((s,i)=>{const g=gradeAt(s,lvl);if(!g)return;const b=buffsOf(g);if(b.self.length||b.foe.length)list.push({s,g,b,spr:'comunes',ix:i,txt:bText(b,nm)})});
+  estCache={key,list};return list;
+}
+let estShown='';
+function estUI(){
+  const L=estList();if(estShown===estCache.key)return;estShown=estCache.key;
+  $('ests').innerHTML=L.map(o=>`<label><input type="checkbox" data-st="${o.s.id}"${ST.has(o.s.id)?' checked':''}><span class="ico" style="${spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b><br><span class="sub">${esc(o.txt)}${o.b.dur>0?' · '+o.b.dur+(o.b.dur>1?' turnos':' turno'):''}</span></span></label>`).join('')||'<p class="sub">Esta clase no tiene estados que cambien el daño.</p>';
+}
+function applyStates(a,d,melee){let n=0;for(const o of estList())if(ST.has(o.s.id)){applyB(a,d,o.b,melee);n++}return n}
+const spIco=(spr,i)=>`background-image:url(ic/${spr}.webp);background-position:${-(i%8)*32}px ${-Math.floor(i/8)*32}px`;
+function dmgG(g,a,d,melee,zd,boost){
+  let G=g;
+  if(boost){const add=ef=>ef.map(e=>(e[0] in DMG||e[0] in STEAL||e[0]===BEST)?[e[0],e[1]+boost,(e[2]||e[1])+boost,...e.slice(3)]:e);G={...g,e:add(g.e),c:add(g.c.length?g.c:g.e)}}
+  const p=Math.min(100,Math.max(0,G.cc+(G.cc>0?a.cc:0)))/100;
+  return (1-p)*branch(G.e,a,d,false,melee,G,zd).tot+p*branch(G.c.length?G.c:G.e,a,d,true,melee,G,zd).tot;
+}
+function optCtx(){
+  const lvl=v('lvl'),dist=Math.max(1,v('dist')),melee=dist<=1,zd=v('zd'),c=curClass();
+  let list=c.spells.map((s,i)=>({s,spr:'c'+c.id,ix:i}));const w=weaponSpell();if(w)list.unshift({s:w,wpn:1});
+  if($('oG').checked)list=list.concat(H.comunes.map((s,i)=>({s,spr:'comunes',ix:i})));
+  const pairOf={};if($('oV').checked)for(const [x,y] of c.pairs){pairOf[x]=y;pairOf[y]=x}
+  const a=att(),d=dfn();applyStates(a,d,melee);
+  const nm={};for(const s of [...c.spells,...H.comunes])nm[s.id]=s.n;
+  const C=[];
+  for(const o of list){
+    const g=gradeAt(o.s,lvl);if(!g||!g.ap)continue;
+    if($('oR').checked&&!(dist>=g.r[0]&&dist<=g.r[1]))continue;
+    const b=ST.has(o.s.id)?{self:[],foe:[],ap:0,boost:[],dur:0}:buffsOf(g),e0=dmgG(g,a,d,melee,zd,0);
+    if(e0<=0&&!hasB(b))continue;
+    C.push({...o,g,b,e0,lim:Math.min(g.mpt||99,g.mptg||99,g.int>0?1:99,o.s.wpn?1:99),txt:hasB(b)?bText(b,nm):''});
+  }
+  return{C,a,d,melee,zd,ap:Math.max(1,v('pa')),pairOf,memo:new Map()};
+}
+function sim(gen,X,trace){
+  const a={...X.a,el:[...X.a.el]},d={...X.d,rp:[...X.d.rp],rf:[...X.d.rf]};
+  let ap=X.ap,tot=0,key='';const cnt=new Map(),lock=new Set(),boost=new Map(),steps=trace?[]:null;
+  for(const i of gen){
+    const o=X.C[i];if(o.g.ap>ap)continue;const n=cnt.get(i)||0;if(n>=o.lim)continue;const sid=o.s.id;if(lock.has(sid))continue;
+    const bo=boost.get(sid)||0,mk=i+'|'+key+'|'+bo;let e=X.memo.get(mk);
+    if(e===undefined){e=dmgG(o.g,a,d,X.melee,X.zd,bo);if(X.memo.size>300000)X.memo.clear();X.memo.set(mk,e)}
+    tot+=e;ap-=o.g.ap;cnt.set(i,n+1);if(X.pairOf[sid])lock.add(X.pairOf[sid]);
+    const b=o.b;if(b.self.length||b.foe.length){applyB(a,d,b,X.melee);key+=i+','}
+    if(b.ap)ap+=b.ap;for(const [sp,x] of b.boost)boost.set(sp,(boost.get(sp)||0)+x);
+    if(trace)steps.push({o,e,ap,tot,bo});
+    if(ap<=0)break;
+  }
+  return trace?{tot,steps,ap}:tot;
+}
+let RUN=null;
+function optimize(){
+  if(RUN){RUN.stop=true;return}
+  if(!H)return;const X=optCtx();
+  if(!X.C.length){$('oprog').textContent='No hay hechizos utilizables con estos ajustes.';$('ores').innerHTML='';$('okpi').innerHTML='';return}
+  const N=X.C.length,rnd=k=>Math.floor(Math.random()*k),R=()=>rnd(N);
+  const minAp=Math.min(...X.C.map(o=>o.g.ap)),extra=X.C.reduce((s,o)=>s+o.b.ap*o.lim,0);
+  const L=Math.min(48,Math.ceil((X.ap+extra)/minAp)+4);
+  const P=Math.min(1000,Math.max(20,v('opop')||200)),G=Math.min(2000,Math.max(5,v('ogen')||150));
+  const pad=g=>{g=g.slice(0,L);while(g.length<L)g.push(R());return g};
+  const by=f=>[...X.C.keys()].sort((i,j)=>f(X.C[j])-f(X.C[i])).flatMap(i=>Array(Math.min(X.C[i].lim,L)).fill(i));
+  let pop=[pad(by(o=>o.e0/o.g.ap)),pad(by(o=>(hasB(o.b)?1e9:0)+o.e0/o.g.ap)),pad(by(o=>o.e0))];
+  while(pop.length<P)pop.push(pad([]));
+  let fit=pop.map(g=>sim(g,X)),gen=0,best=null,bf=-1,since=0;
+  const track=()=>{for(let i=0;i<P;i++)if(fit[i]>bf+1e-9){bf=fit[i];best=pop[i].slice();since=0}};track();
+  RUN={stop:false};$('obtn').textContent='Detener';
+  const tour=()=>{let b=rnd(P);for(let k=0;k<2;k++){const c=rnd(P);if(fit[c]>fit[b])b=c}return pop[b]};
+  const step=()=>{
+    const t0=performance.now();
+    while(gen<G&&!RUN.stop&&performance.now()-t0<45){
+      gen++;since++;
+      const idx=[...pop.keys()].sort((i,j)=>fit[j]-fit[i]),next=[best.slice(),pop[idx[1]].slice()];
+      while(next.length<P){
+        const p1=tour(),p2=tour();let ch;
+        if(Math.random()<.85){const c1=rnd(L),c2=c1+rnd(L-c1);ch=p1.slice(0,c1).concat(p2.slice(c1,c2),p1.slice(c2))}else ch=p1.slice();
+        for(let k=0;k<L;k++)if(Math.random()<1.5/L)ch[k]=R();
+        if(Math.random()<.3){const x=rnd(L),y=rnd(L);[ch[x],ch[y]]=[ch[y],ch[x]]}
+        if(Math.random()<.2){ch.splice(rnd(L),0,R());ch.length=L}
+        if(Math.random()<.1){ch.splice(rnd(L),1);ch.push(R())}
+        next.push(ch);
+      }
+      pop=next;fit=pop.map(g=>sim(g,X));track();
+    }
+    $('obar').style.width=(gen/G*100).toFixed(1)+'%';
+    $('oprog').textContent=`Generación ${gen} de ${G} · mejor daño ${f1(bf)} · ${N} hechizos candidatos`;
+    showCombo(X,best);
+    if(gen<G&&!RUN.stop)setTimeout(step,0);
+    else{$('oprog').textContent=`${RUN.stop?'Detenido en la generación':'Terminado tras'} ${gen} generaciones · ${N} hechizos candidatos · última mejora hace ${since} generaciones`;RUN=null;$('obtn').textContent='Buscar combo'}
+  };
+  step();
+}
+function showCombo(X,best){
+  const r=sim(best,X,true),used=X.ap-r.ap+r.steps.reduce((s,x)=>s+x.o.b.ap,0),hp=v('mhp');
+  $('okpi').innerHTML=`<div><b>${f1(r.tot)}</b><span>daño del combo</span></div><div><b>${r.steps.reduce((s,x)=>s+x.o.g.ap,0)} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(r.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
+  $('ores').innerHTML=r.steps.map(({o,e,tot,bo})=>`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}</span>${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`).join('');
 }
 
 // --- interfaz ---
@@ -391,7 +562,7 @@ function applyEq(){
   const {t}=totals(),g=c=>t[c]||0,set=(id,x)=>$(id).value=x;
   set('str',g(10));set('int',g(15));set('cha',g(13));set('agi',g(14));set('pow',g(25));set('dmg',g(16));set('cdmg',g(86));set('cc',g(18));
   set('eN',g(92));set('eT',g(88));set('eF',g(89));set('eW',g(90));set('eA',g(91));set('hp',g(0));
-  set('pS',g(123));set('pM',g(125));set('pR',g(120));set('pF',g(107));set('pW',g(122));
+  set('pa',g(1));set('pS',g(123));set('pM',g(125));set('pR',g(120));set('pF',g(107));set('pW',g(122));
 }
 function weaponSpell(){
   const w=EQ.arm&&IT.get(EQ.arm);if(!w||!w[8]||!w[8][6].length)return null;
@@ -470,13 +641,13 @@ function route(){const e=location.hash==='#equipo';$('vE').hidden=!e;$('vD').hid
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
   if(!H)return;resBars();save();
-  const a=att(),d=dfn(),{list,pair,c,spr}=spells();const ix=new Map(list.filter(s=>!s.wpn).map((s,i)=>[s.id,i]));
+  estUI();const a=att(),d=dfn(),nst=applyStates(a,d,v('dist')<=1),{list,pair,c,spr}=spells();const ix=new Map(list.filter(s=>!s.wpn).map((s,i)=>[s.id,i]));
   let rows=list.map(s=>({s,r:calc(s,a,d)})).filter(x=>x.r&&($('sd').checked||x.r.e>0));
   const o=$('ord').value;
   rows.sort((x,y)=>o==='e'?y.r.e-x.r.e:o==='k'?((x.r.kill??1e9)-(y.r.kill??1e9))||y.r.e-x.r.e:y.r.pa-x.r.pa);
   const mx=Math.max(1,...rows.map(x=>x.r.e));
   $('ttl').textContent=tab==='G'?'Hechizos generales':'Hechizos de '+c.n;
-  $('tsub').textContent=(mon?'contra '+mon[1]+' · grado '+(+$('mg').value+1):'contra un objetivo sin resistencias')+' · '+(v('dist')<=1?'cuerpo a cuerpo':'a distancia '+v('dist'));
+  $('tsub').textContent=(mon?'contra '+mon[1]+' · grado '+(+$('mg').value+1):'contra un objetivo sin resistencias')+' · '+(v('dist')<=1?'cuerpo a cuerpo':'a distancia '+v('dist'))+(nst?` · ${nst} estado${nst>1?'s':''} activo${nst>1?'s':''}`:'');
   const best=rows.find(x=>x.r.e>0);
   $('kpi').innerHTML=best?`<div><b>${esc(best.s.n)}</b><span>mejor hechizo</span></div><div><b>${f1(best.r.e)}</b><span>daño esperado</span></div><div><b>${f1(best.r.pa)}</b><span>daño por PA</span></div>`:'';
   $('tb').innerHTML=rows.map(({s,r})=>{
@@ -494,7 +665,7 @@ function toggle(id){open.has(id)?open.delete(id):open.add(id);render()}
 
 resUI();
 for(const [id,f] of Object.entries(LBL)){const l=document.querySelector(`label[for="${id}"]`);if(l){l.querySelector('.el')?.remove();l.insertAdjacentHTML('afterbegin',img(f))}}
-document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk'))return;if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.closest('#vE,#pk'))return;if(t.closest('#opt')){save();return}if(t.dataset.st){const id=+t.dataset.st;t.checked?ST.add(id):ST.delete(id);render();return}if(t.id==='ms')search();else if(t.matches('input,select')&&t.id!=='mg'&&t.id!=='ue'){if(t.id==='lvl'&&E)applyEq();render()}});
 $('mg').addEventListener('change',fillGrade);
 $('mlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMon(M.find(m=>m[0]==b.dataset.id))});
 $('tb').addEventListener('click',e=>{const t=e.target.closest('tr.row');if(t)toggle(+t.dataset.id)});
@@ -519,6 +690,7 @@ $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
 $('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
 window.addEventListener('hashchange',route);
+$('obtn').addEventListener('click',optimize);
 for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
 
 async function getJSON(u,lbl){
@@ -535,7 +707,7 @@ async function getJSON(u,lbl){
     $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
     const baseSt=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
     const s=load();
-    if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj}
+    if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj;for(const x of s.st||[])ST.add(x)}
     else $('clase').value=8;
     const m=M.find(m=>m[0]===(s&&s.mon||36));
     if(m){setMon(m,s&&s.mon?+s.mg:4);if(s)for(const i of ['mhp','rc','rm'])if(s[i]!=null)$(i).value=s[i]}
