@@ -12,21 +12,27 @@ try { if (qs) localStorage.setItem(KEY, L) } catch (e) {}
 window.DOCOMBO_LANG = L;
 document.documentElement.lang = L;
 
+const FLAGS = {
+  es: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#c60b1e"/><rect y="5" width="30" height="10" fill="#ffc400"/></svg>',
+  en: '<svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="fgb"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#fgb)" stroke="#c8102e" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+  fr: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#0055a4"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ef4135"/></svg>'
+};
 function selector() {
   const host = document.querySelector('header .in') || document.querySelector('header') || document.body;
   if (document.getElementById('lang')) return;
-  const s = document.createElement('select');
-  s.id = 'lang'; s.className = 'lang'; s.setAttribute('aria-label', { es: 'Idioma', en: 'Language', fr: 'Langue' }[L]);
-  s.innerHTML = Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === L ? ' selected' : ''}>${n}</option>`).join('');
-  s.addEventListener('change', () => {
-    try { localStorage.setItem(KEY, s.value) } catch (e) {}
+  const g = document.createElement('div');
+  g.id = 'lang'; g.className = 'lang'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', { es: 'Idioma', en: 'Language', fr: 'Langue' }[L]);
+  g.innerHTML = Object.entries(LANGS).map(([k, n]) => `<button type="button" data-lang="${k}" aria-pressed="${k === L}" title="${n}" aria-label="${n}">${FLAGS[k]}</button>`).join('');
+  g.addEventListener('click', e => {
+    const b = e.target.closest('button[data-lang]'); if (!b || b.dataset.lang === L) return;
+    try { localStorage.setItem(KEY, b.dataset.lang) } catch (e) {}
     const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.href;
   });
-  s.dataset.noi18n = '1';
-  host.appendChild(s);
+  g.dataset.noi18n = '1';
+  host.appendChild(g);
 }
 const st = document.createElement('style');
-st.textContent = 'select.lang{position:absolute;top:10px;right:12px;width:auto;padding:3px 8px;font:500 13px/1.4 Onest,system-ui,sans-serif;background:#ffffff1a;color:#fff;border:1px solid #ffffff40;border-radius:8px;z-index:2}select.lang option{color:#1d1933;background:#fff}';
+st.textContent = '.lang{position:absolute;top:10px;right:12px;display:grid;grid-template-columns:repeat(3,auto);gap:6px;z-index:2}.lang button{display:block;padding:3px;margin:0;line-height:0;background:#ffffff14;border:1px solid #ffffff33;border-radius:7px;cursor:pointer;opacity:.6;transition:opacity .15s,border-color .15s}.lang button:hover{opacity:1}.lang button[aria-pressed=true]{opacity:1;border-color:var(--acc,#f0b030);box-shadow:0 0 0 1px var(--acc,#f0b030)}.lang button:focus-visible{outline:2px solid #fff;outline-offset:2px}.lang svg{width:30px;height:20px;border-radius:3px;display:block}';
 document.head.appendChild(st);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', selector); else selector();
 if (L === 'es') return;
