@@ -1,0 +1,528 @@
+/* DoCombo · idiomas (es / en / fr).
+   - Los JSON de datos están en español; en en/fr se carga i18n/<lang>.json y se cambian los nombres por id.
+   - La interfaz se traduce en el DOM: texto exacto, reglas con números y fragmentos sueltos.
+   Para traducir un texto nuevo de index.html basta con añadir una línea "español|english|français" a T. */
+(() => {
+const LANGS = { es: 'Español', en: 'English', fr: 'Français' };
+const KEY = 'docombo-lang';
+const qs = new URLSearchParams(location.search).get('lang');
+let L = qs || (() => { try { return localStorage.getItem(KEY) } catch (e) { return null } })() || (navigator.language || 'es').slice(0, 2);
+if (!LANGS[L]) L = 'es';
+try { if (qs) localStorage.setItem(KEY, L) } catch (e) {}
+window.DOCOMBO_LANG = L;
+document.documentElement.lang = L;
+
+function selector() {
+  const host = document.querySelector('header .in') || document.querySelector('header') || document.body;
+  if (document.getElementById('lang')) return;
+  const s = document.createElement('select');
+  s.id = 'lang'; s.className = 'lang'; s.setAttribute('aria-label', { es: 'Idioma', en: 'Language', fr: 'Langue' }[L]);
+  s.innerHTML = Object.entries(LANGS).map(([k, n]) => `<option value="${k}"${k === L ? ' selected' : ''}>${n}</option>`).join('');
+  s.addEventListener('change', () => {
+    try { localStorage.setItem(KEY, s.value) } catch (e) {}
+    const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.href;
+  });
+  s.dataset.noi18n = '1';
+  host.appendChild(s);
+}
+const st = document.createElement('style');
+st.textContent = 'select.lang{position:absolute;top:10px;right:12px;width:auto;padding:3px 8px;font:500 13px/1.4 Onest,system-ui,sans-serif;background:#ffffff1a;color:#fff;border:1px solid #ffffff40;border-radius:8px;z-index:2}select.lang option{color:#1d1933;background:#fff}';
+document.head.appendChild(st);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', selector); else selector();
+if (L === 'es') return;
+
+// --- números con el formato del idioma ---
+const tls = Number.prototype.toLocaleString;
+Number.prototype.toLocaleString = function (loc, o) { return tls.call(this, loc === 'es' ? L : loc, o) };
+
+// --- datos: sustituir nombres al descargar los JSON ---
+const ofetch = window.fetch.bind(window);
+let ov = null;
+const overlay = () => ov || (ov = ofetch('i18n/' + L + '.json?v=' + (window.DOCOMBO_I18N_V || '1')).then(r => r.ok ? r.json() : null).catch(() => null));
+function apply(name, d, o) {
+  if (name === 'hechizos') {
+    const sp = s => { const t = o.s[s.id]; if (t) { if (t[0]) s.n = t[0]; if (t[1]) s.d = t[1] } };
+    for (const c of d.clases || []) { if (o.b[c.id]) c.n = o.b[c.id]; (c.spells || []).forEach(sp) }
+    (d.comunes || []).forEach(sp);
+  } else if (name === 'monstruos') {
+    for (const m of d) if (o.m[m[0]]) m[1] = o.m[m[0]];
+  } else if (name === 'equipo') {
+    for (const k in d.types || {}) if (o.t[k]) d.types[k] = o.t[k];
+    for (const k in d.chars || {}) if (o.c[k]) d.chars[k] = o.c[k];
+    for (const r of d.items || []) if (o.i[r[0]]) r[1] = o.i[r[0]];
+    for (const s of d.sets || []) if (o.set[s[0]]) s[1] = o.set[s[0]];
+  }
+  return d;
+}
+window.fetch = async function (u, opt) {
+  const m = typeof u === 'string' && u.match(/(?:^|\/)(hechizos|monstruos|equipo)\.json/);
+  if (!m) return ofetch(u, opt);
+  const [r, o] = await Promise.all([ofetch(u, opt), overlay()]);
+  if (!r.ok || !o) return r;
+  const d = apply(m[1], await r.json(), o);
+  return new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } });
+};
+
+// --- interfaz ---
+const T = `
+DoCombo · Calculador de daño Dofus|DoCombo · Dofus damage calculator|DoCombo · Calculateur de dégâts Dofus
+Calcula el daño de cada hechizo contra un monstruo, busca el combo que más pega con tus PA y pruébalo en el tablero.|Work out each spell's damage against a monster, find the hardest-hitting combo for your AP and try it on the board.|Calcule les dégâts de chaque sort contre un monstre, trouve le combo qui frappe le plus fort avec tes PA et teste-le sur le plateau.
+Secciones|Sections|Sections
+Daño|Damage|Dégâts
+Equipamiento|Equipment|Équipement
+Combate|Combat|Combat
+Cargando datos…|Loading data…|Chargement des données…
+Cargando|Loading|Chargement
+No se pudieron cargar los datos.|Could not load the data.|Impossible de charger les données.
+equipamiento no disponible|equipment unavailable|équipement indisponible
+Atacante|Attacker|Attaquant
+Clase|Class|Classe
+Nivel|Level|Niveau
+nivel|level|niveau
+Fuerza|Strength|Force
+Inteligencia|Intelligence|Intelligence
+Suerte|Chance|Chance
+Agilidad|Agility|Agilité
+Vitalidad|Vitality|Vitalité
+Sabiduría|Wisdom|Sagesse
+Potencia|Power|Puissance
+fuerza|strength|force
+inteligencia|intelligence|intelligence
+suerte|chance|chance
+agilidad|agility|agilité
+potencia|power|puissance
+potencia (daños generales)|power (general damage)|puissance (dommages généraux)
+Usar mi equipamiento|Use my equipment|Utiliser mon équipement
+Daños fijos|Fixed damage|Dommages fixes
+Daños críticos|Critical damage|Dommages critiques
+Daño neutro|Neutral damage|Dommages neutres
+Daño tierra|Earth damage|Dommages terre
+Daño fuego|Fire damage|Dommages feu
+Daño agua|Water damage|Dommages eau
+Daño aire|Air damage|Dommages air
+% daño hechizos|% spell damage|% dommages aux sorts
+% daño c/c|% melee damage|% dommages mêlée
+% daño distancia|% ranged damage|% dommages distance
+% daños finales|% final damage|% dommages finaux
+% Daños finales|% Final damage|% Dommages finaux
+% daño armas|% weapon damage|% dommages d'armes
+Distancia (casillas)|Distance (cells)|Distance (cases)
+Casillas del centro de zona|Cells from area centre|Cases depuis le centre de zone
+Estados|States|États
+Marca los estados que tienes activos (por ejemplo, Potencia del Yopuka). Sus bonus se suman a tus características y las bajadas de resistencia se aplican al objetivo.|Tick the states you have active (for example, Iop's Power). Their bonuses are added to your characteristics and resistance reductions are applied to the target.|Coche les états actifs (par exemple, Puissance du Iop). Leurs bonus s'ajoutent à tes caractéristiques et les baisses de résistance s'appliquent à la cible.
+Esta clase no tiene estados que cambien el daño.|This class has no states that change damage.|Cette classe n'a aucun état qui modifie les dégâts.
+Objetivo|Target|Cible
+Buscar monstruo|Search monster|Chercher un monstre
+Jalató, Tofu, Kralamar…|Gobball, Tofu, Kralove…|Bouftou, Tofu, Kralamoure…
+Grado|Grade|Grade
+grado|grade|grade
+PV|HP|PV
+PdV|HP|PV
+% PV|% HP|% PV
+Elemento|Element|Élément
+% res|% res|% rés
+Fija|Fixed|Fixe
+Res. críticos|Critical res.|Rés. critiques
+% res. c/c o distancia|% melee or ranged res.|% rés. mêlée ou distance
+Es un jugador (tope 50% de resistencia)|It's a player (50% resistance cap)|C'est un joueur (résistance plafonnée à 50 %)
+Sin resultados|No results|Aucun résultat
+Sin resultados.|No results.|Aucun résultat.
+jefe|boss|boss
+niv.|lvl.|niv.
+Hechizos de clase|Class spells|Sorts de classe
+Hechizos generales|Common spells|Sorts communs
+hechizos generales|common spells|sorts communs
+Hechizos|Spells|Sorts
+Hechizo|Spell|Sort
+hechizos|spells|sorts
+monstruos|monsters|monstres
+objetos|items|objets
+clases|classes|classes
+Ordenar hechizos|Sort spells|Trier les sorts
+Ordenar por daño / PA|Sort by damage / AP|Trier par dégâts / PA
+Ordenar por daño esperado|Sort by expected damage|Trier par dégâts espérés
+Ordenar por golpes para matar|Sort by hits to kill|Trier par coups pour tuer
+Mostrar hechizos sin daño|Show spells without damage|Afficher les sorts sans dégâts
+PA|AP|PA
+PM|MP|PM
+Normal|Normal|Normal
+Crítico|Critical|Critique
+% CC|% Crit|% CC
+Esperado|Expected|Espéré
+Daño/PA|Damage/AP|Dégâts/PA
+Golpes|Hits|Coups
+Toca un hechizo para ver el desglose. Datos de api.dofusdb.fr (Dofus 3). El grado del hechizo es el más alto disponible a tu nivel.|Tap a spell to see the breakdown. Data from api.dofusdb.fr (Dofus 3). The spell grade is the highest available at your level.|Touche un sort pour voir le détail. Données de api.dofusdb.fr (Dofus 3). Le grade du sort est le plus élevé disponible à ton niveau.
+Fórmula y supuestos|Formula and assumptions|Formule et hypothèses
+bruto = ⌊jet × (100 + característica + Potencia)/100 + daños fijos + daños del elemento (+ daños críticos)⌋, multiplicado por los % de daño del atacante. Después se restan las resistencias fijas (+ res. críticos) y se aplica la resistencia %, con tope del 50% solo en jugadores. En zona se resta un % por casilla según los datos del hechizo.|raw = ⌊roll × (100 + characteristic + Power)/100 + fixed damage + element damage (+ critical damage)⌋, multiplied by the attacker's % damage. Then fixed resistances (+ critical res.) are subtracted and % resistance is applied, capped at 50% for players only. In an area, a % per cell is subtracted according to the spell data.|brut = ⌊jet × (100 + caractéristique + Puissance)/100 + dommages fixes + dommages de l'élément (+ dommages critiques)⌋, multiplié par les % de dommages de l'attaquant. Ensuite on retire les résistances fixes (+ rés. critiques) et on applique la résistance %, plafonnée à 50 % pour les joueurs seulement. En zone, on retire un % par case selon les données du sort.
+Supuestos sin confirmar: los % del atacante se multiplican entre sí; c/c = distancia 1; el robo de vida cura la mitad; el daño por % de PV del lanzador no usa características; si la máscara de objetivo no indica enemigos, se toma la primera línea de daño.|Unconfirmed assumptions: the attacker's % multiply together; melee = distance 1; life steal heals half; damage based on the caster's % HP ignores characteristics; if the target mask doesn't mention enemies, the first damage line is used.|Hypothèses non confirmées : les % de l'attaquant se multiplient entre eux ; mêlée = distance 1 ; le vol de vie soigne la moitié ; les dégâts en % des PV du lanceur n'utilisent pas les caractéristiques ; si le masque de cible n'indique pas d'ennemis, on prend la première ligne de dégâts.
+Optimizador de combo|Combo optimizer|Optimiseur de combo
+Algoritmo genético: avanza solo generación tras generación y se detiene cuando deja de encontrar combos mejores.|Genetic algorithm: it runs generation after generation on its own and stops when it no longer finds better combos.|Algorithme génétique : il avance seul génération après génération et s'arrête quand il ne trouve plus de meilleurs combos.
+PA disponibles|Available AP|PA disponibles
+Parar tras (s) sin mejora|Stop after (s) without improvement|Arrêter après (s) sans amélioration
+Población|Population|Population
+Buscar combo|Find combo|Chercher un combo
+Respetar variantes (una de cada par)|Respect variants (one of each pair)|Respecter les variantes (une par paire)
+Solo hechizos al alcance|Only spells in range|Seulement les sorts à portée
+Incluir hechizos generales|Include common spells|Inclure les sorts communs
+Parado|Stopped|Arrêté
+Detenido|Stopped|Arrêté
+Terminado|Finished|Terminé
+Detener|Stop|Arrêter
+Pausa|Pause|Pause
+Reanudar|Resume|Reprendre
+En pausa|Paused|En pause
+Ejecutándose|Running|En cours
+Generación|Generation|Génération
+Última mejora hace|Since last improvement:|Dernière amélioration il y a
+gen.|gen.|gén.
+Tiempo|Time|Temps
+Tiempo sin mejora respecto al límite de parada|Time without improvement relative to the stop limit|Temps sans amélioration par rapport à la limite d'arrêt
+Mejor daño por generación (eje de generaciones logarítmico)|Best damage per generation (logarithmic generation axis)|Meilleurs dégâts par génération (axe des générations logarithmique)
+Pulsa «Buscar combo» para empezar. La búsqueda sigue sola y para cuando lleva el tiempo indicado sin mejorar.|Press "Find combo" to start. The search runs on its own and stops after the set time without improving.|Appuie sur « Chercher un combo » pour commencer. La recherche continue seule et s'arrête après le temps indiqué sans amélioration.
+Qué tiene en cuenta|What it takes into account|Ce qui est pris en compte
+Cada generación evalúa una población de combos, conserva los mejores y crea nuevos cruzándolos y mutándolos. No hay un número fijo de generaciones: la búsqueda continúa mientras siga mejorando y se detiene sola cuando pasa el tiempo indicado (y al menos 200 generaciones) sin encontrar un combo mejor. Cuando se estanca, sube la mutación para explorar combinaciones nuevas. Puedes pausarla, reanudarla o detenerla. Se respetan el coste en PA, los usos por turno y por objetivo, los hechizos con recarga (una vez por turno), las variantes y el alcance.|Each generation evaluates a population of combos, keeps the best ones and creates new ones by crossing and mutating them. There is no fixed number of generations: the search continues while it keeps improving and stops on its own after the set time (and at least 200 generations) without finding a better combo. When it stalls, mutation goes up to explore new combinations. You can pause, resume or stop it. AP cost, uses per turn and per target, spells with cooldown (once per turn), variants and range are respected.|Chaque génération évalue une population de combos, garde les meilleurs et en crée de nouveaux en les croisant et en les mutant. Il n'y a pas de nombre fixe de générations : la recherche continue tant qu'elle s'améliore et s'arrête seule après le temps indiqué (et au moins 200 générations) sans trouver de meilleur combo. Quand elle stagne, la mutation augmente pour explorer de nouvelles combinaisons. Tu peux la mettre en pause, la reprendre ou l'arrêter. Le coût en PA, les utilisations par tour et par cible, les sorts avec relance (une fois par tour), les variantes et la portée sont respectés.
+Los hechizos que lanzas durante el turno aplican sus estados a los hechizos siguientes: características, potencia, daños, % de daños finales, PA extra, bonus de daño del propio hechizo (por ejemplo, Acumulación) y bajadas de resistencia del objetivo. El daño es el esperado (media del jet y probabilidad de crítico).|The spells you cast during the turn apply their states to the following spells: characteristics, power, damage, % final damage, extra AP, the spell's own damage bonus (for example, Accumulation) and target resistance reductions. Damage is the expected value (average roll and critical chance).|Les sorts lancés pendant le tour appliquent leurs états aux sorts suivants : caractéristiques, puissance, dommages, % de dommages finaux, PA en plus, bonus de dommages du sort lui-même (par exemple, Accumulation) et baisses de résistance de la cible. Les dégâts sont les dégâts espérés (moyenne du jet et probabilité de critique).
+Supuestos: no se cuentan las penalizaciones de PA del turno siguiente, ni los efectos que dependen de otro estado, empujes o invocaciones. El arma se usa como mucho una vez por turno.|Assumptions: AP penalties for the next turn are not counted, nor effects that depend on another state, pushes or summons. The weapon is used at most once per turn.|Hypothèses : les pénalités de PA du tour suivant ne sont pas comptées, ni les effets qui dépendent d'un autre état, les poussées ou les invocations. L'arme est utilisée au plus une fois par tour.
+No hay hechizos utilizables con estos ajustes.|No usable spells with these settings.|Aucun sort utilisable avec ces réglages.
+Detenido a mano en la generación|Stopped manually at generation|Arrêté manuellement à la génération
+Terminado solo:|Finished on its own:|Terminé tout seul :
+generaciones|generations|générations
+sin encontrar un combo mejor|without finding a better combo|sans trouver de meilleur combo
+mejor daño|best damage|meilleurs dégâts
+Mejor daño|Best damage|Meilleurs dégâts
+hechizos candidatos|candidate spells|sorts candidats
+se detendrá tras|will stop after|s'arrêtera après
+s sin mejora|s without improvement|s sans amélioration
+respecto al anterior mejor|vs the previous best|par rapport au meilleur précédent
+daño del combo|combo damage|dégâts du combo
+usados|used|utilisés
+de la vida del objetivo|of the target's life|de la vie de la cible
+daño base acumulado|accumulated base damage|dommages de base cumulés
+Aplica:|Applies:|Applique :
+al objetivo|to the target|à la cible
+daño a|damage to|dommages à
+el hechizo|the spell|le sort
+turnos|turns|tours
+turno|turn|tour
+Turno|Turn|Tour
+de daño de empuje|pushback damage|dommages de poussée
+de daño crítico|critical damage|dommages critiques
+de daño|damage|dommages
+% crítico|% critical|% critique
+% resistencia a la tierra|% earth resistance|% résistance terre
+% resistencia al agua|% water resistance|% résistance eau
+% resistencia al aire|% air resistance|% résistance air
+% resistencia al fuego|% fire resistance|% résistance feu
+% resistencia neutral|% neutral resistance|% résistance neutre
+de resistencia a los críticos|critical resistance|résistance aux critiques
+de resistencia a críticos|critical resistance|résistance aux critiques
+% de daños finales|% final damage|% de dommages finaux
+% daños CaC|% melee damage|% dommages mêlée
+% resistencia CaC|% melee resistance|% résistance mêlée
+% daños distancia|% ranged damage|% dommages distance
+% resistencia distancia|% ranged resistance|% résistance distance
+% daños a los hechizos|% spell damage|% dommages aux sorts
+mejor elem.|best elem.|meilleur élém.
+robo|steal|vol
+Neutro|Neutral|Neutre
+Tierra|Earth|Terre
+Fuego|Fire|Feu
+Agua|Water|Eau
+Aire|Air|Air
+neutro|neutral|neutre
+tierra|earth|terre
+fuego|fire|feu
+agua|water|eau
+aire|air|air
+mejor hechizo|best spell|meilleur sort
+daño esperado|expected damage|dégâts espérés
+daño por PA|damage per AP|dégâts par PA
+contra un objetivo sin resistencias|against a target with no resistances|contre une cible sans résistances
+cuerpo a cuerpo|melee|corps à corps
+a distancia|ranged|à distance
+fuera de alcance|out of range|hors de portée
+variante:|variant:|variante :
+jet|roll|jet
+de media|on average|en moyenne
+Curación esperada por robo de vida:|Expected healing from life steal:|Soin espéré par vol de vie :
+Usos:|Uses:|Utilisations :
+por turno|per turn|par tour
+por objetivo|per target|par cible
+cada|every|tous les
+No hay hechizos de daño para este nivel.|No damage spells at this level.|Aucun sort de dégâts à ce niveau.
+Principales|Main|Principales
+Características|Characteristics|Caractéristiques
+Puntos|Points|Points
+Total|Total|Total
+Pergaminos (+100 en cada una)|Scrolls (+100 in each)|Parchemins (+100 dans chacune)
+Puntos de característica:|Characteristic points:|Points de caractéristiques :
+te pasas|over the limit|dépassement
+Secundarias|Secondary|Secondaires
+Equipo|Gear|Équipement
+Jet de los objetos|Item rolls|Jets des objets
+Jet máximo|Max roll|Jet maximum
+Jet medio|Average roll|Jet moyen
+Jet mínimo|Min roll|Jet minimum
+Vaciar|Clear|Vider
+Toca una casilla para elegir el objeto. Nivel y clase se toman de la pestaña Daño; marca «Usar mi equipamiento» allí para calcular con estas características.|Tap a slot to choose the item. Level and class come from the Damage tab; tick "Use my equipment" there to calculate with these characteristics.|Touche un emplacement pour choisir l'objet. Le niveau et la classe viennent de l'onglet Dégâts ; coche « Utiliser mon équipement » là-bas pour calculer avec ces caractéristiques.
+Daños|Damage|Dommages
+Resistencias|Resistances|Résistances
+Otras|Other|Autres
+Prospección|Prospecting|Prospection
+Iniciativa|Initiative|Initiative
+Invocaciones|Summons|Invocations
+Alcance|Range|Portée
+alcance|range|portée
+Huida|Dodge|Fuite
+Placaje|Lock|Tacle
+Pods|Pods|Pods
+Curas|Heals|Soins
+Neutrales|Neutral|Neutres
+Críticos|Criticals|Critiques
+Empuje|Pushback|Poussée
+Neutral|Neutral|Neutre
+% Crítico|% Critical|% Critique
+Esquiva PA|AP Parry|Esquive PA
+Retiro PA|AP Reduction|Retrait PA
+Esquiva PM|MP Parry|Esquive PM
+Retiro PM|MP Reduction|Retrait PM
+% Armas|% Weapons|% Armes
+% Hechizos|% Spells|% Sorts
+% Cuerpo a cuerpo|% Melee|% Mêlée
+% Distancia|% Ranged|% Distance
+% Neutral|% Neutral|% Neutre
+% Tierra|% Earth|% Terre
+% Fuego|% Fire|% Feu
+% Agua|% Water|% Eau
+% Aire|% Air|% Air
+Amuleto|Amulet|Amulette
+Sombrero|Hat|Chapeau
+Capa|Cloak|Cape
+Cinturón|Belt|Ceinture
+Botas|Boots|Bottes
+Anillo|Ring|Anneau
+Arma|Weapon|Arme
+Escudo|Shield|Bouclier
+Montura|Mount|Monture
+Mascota|Pet|Familier
+Trofeo|Trophy|Trophée
+Mascota o montura|Pet or mount|Familier ou monture
+Prismaradita, dofus o trofeo|Prysmaradite, dofus or trophy|Prysmaradite, dofus ou trophée
+Dofus o trofeo|Dofus or trophy|Dofus ou trophée
+Prisma o dofus|Prysma or dofus|Prysma ou dofus
+vacío|empty|vide
+Bonus de set|Set bonus|Bonus de panoplie
+set|set|panoplie
+El arma es a dos manos: no se puede llevar escudo.|The weapon is two-handed: you can't carry a shield.|L'arme est à deux mains : impossible de porter un bouclier.
+requiere nivel|requires level|nécessite le niveau
+piezas|pieces|pièces
+sin bonus|no bonus|sans bonus
+Sin sets activos.|No active sets.|Aucune panoplie active.
+Arma:|Weapon:|Arme :
+Golpe con el arma equipada.|Hit with the equipped weapon.|Coup avec l'arme équipée.
+Catálogo|Catalogue|Catalogue
+Cerrar|Close|Fermer
+Tipo de objeto|Item type|Type d'objet
+Buscar|Search|Chercher
+Buscar objeto o set…|Search item or set…|Chercher un objet ou une panoplie…
+Comparar|Compare|Comparer
+Comparar con lo equipado|Compare with what's equipped|Comparer avec l'équipement porté
+Legendarios|Legendary|Légendaires
+Legendario|Legendary|Légendaire
+Mostrar solo objetos legendarios|Show legendary items only|Afficher seulement les objets légendaires
+Ordenar|Sort|Trier
+Filtros|Filters|Filtres
+Filtrar por características|Filter by characteristics|Filtrer par caractéristiques
+Hasta mi nivel|Up to my level|Jusqu'à mon niveau
+Todos|All|Tous
+Ocultos|Hidden|Masqués
+Elementales|Elemental|Élémentaires
+Combate y utilidad|Combat and utility|Combat et utilitaire
+Nivel ↓|Level ↓|Niveau ↓
+Nivel ↑|Level ↑|Niveau ↑
+Nombre A→Z|Name A→Z|Nom A→Z
+Nombre Z→A|Name Z→A|Nom Z→A
+Mayor en filtro|Highest in filter|Plus haut dans le filtre
+Quitar filtros|Clear filters|Retirer les filtres
+Mostrar más|Show more|Afficher plus
+Pasa el cursor o toca un objeto para ver sus características.|Hover or tap an item to see its characteristics.|Survole ou touche un objet pour voir ses caractéristiques.
+a dos manos|two-handed|à deux mains
+Comparado con|Compared with|Comparé à
+Condiciones:|Conditions:|Conditions :
+Mostrar de nuevo|Show again|Afficher à nouveau
+Ocultar|Hide|Masquer
+Vitalidad: puntos invertidos|Vitality: points invested|Vitalité : points investis
+Sabiduría: puntos invertidos|Wisdom: points invested|Sagesse : points investis
+Fuerza: puntos invertidos|Strength: points invested|Force : points investis
+Inteligencia: puntos invertidos|Intelligence: points invested|Intelligence : points investis
+Suerte: puntos invertidos|Chance: points invested|Chance : points investis
+Agilidad: puntos invertidos|Agility: points invested|Agilité : points investis
+Simulador de combate|Combat simulator|Simulateur de combat
+Lanza tus hechizos contra muñecos de entrenamiento, turno a turno.|Cast your spells at training dummies, turn by turn.|Lance tes sorts sur des mannequins d'entraînement, tour par tour.
+Sonido: sí|Sound: on|Son : oui
+Sonido: no|Sound: off|Son : non
+Reiniciar|Restart|Recommencer
+Muñeco (sin resistencias)|Dummy (no resistances)|Mannequin (sans résistances)
+Monstruo elegido en Daño|Monster chosen in Damage|Monstre choisi dans Dégâts
+Muñecos|Dummies|Mannequins
+Una variante de cada par|One variant of each pair|Une variante par paire
+Colocar muñecos|Place dummies|Placer les mannequins
+Listo|Done|Terminé
+Toca un muñeco para elegirlo y después una casilla libre para llevarlo allí. Pulsa «Listo» al terminar.|Tap a dummy to select it, then a free cell to move it there. Press "Done" when finished.|Touche un mannequin pour le choisir, puis une case libre pour l'y placer. Appuie sur « Terminé » à la fin.
+Tablero de combate|Combat board|Plateau de combat
+Pasar tu turno|End your turn|Passer ton tour
+Pasar tu turno (barra espaciadora)|End your turn (space bar)|Passer ton tour (barre d'espace)
+Elige un hechizo y toca una casilla naranja para lanzarlo (al pasar el ratón ves la zona en rojo). Los bloques de piedra cortan la línea de visión. Sin hechizo elegido, toca una casilla verde para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.|Pick a spell and tap an orange cell to cast it (hovering shows the area in red). Stone blocks cut line of sight. With no spell selected, tap a green cell to move. Spells without damage are cast on yourself when you press them. Dummies don't act: they only take hits. With "Place dummies" you can put them wherever you like. Your characteristics and AP ("Available AP" in the optimizer) come from the Damage tab, and your MP and range from your gear if you use it (otherwise 6 MP), with the ticked states. Each hit rolls damage and critical at random. Shortcuts: space bar to end the turn, 1–9 to pick a spell and Esc to drop it.|Choisis un sort et touche une case orange pour le lancer (au survol, la zone s'affiche en rouge). Les blocs de pierre coupent la ligne de vue. Sans sort choisi, touche une case verte pour te déplacer. Les sorts sans dégâts se lancent sur toi quand tu appuies dessus. Les mannequins n'agissent pas : ils encaissent seulement. Avec « Placer les mannequins », tu peux les mettre où tu veux. Tes caractéristiques et tes PA (« PA disponibles » de l'optimiseur) viennent de l'onglet Dégâts, et tes PM et ta portée de ton équipement si tu l'utilises (sinon 6 PM), avec les états cochés. Chaque coup tire le jet et le critique au hasard. Raccourcis : barre d'espace pour passer le tour, 1–9 pour choisir un sort et Échap pour le relâcher.
+Este turno|This turn|Ce tour
+Media por turno|Average per turn|Moyenne par tour
+Mejor turno|Best turn|Meilleur tour
+Registro|Log|Journal
+muñecos sin resistencias|dummies with no resistances|mannequins sans résistances
+muñeco|dummy|mannequin
+Muñeco|Dummy|Mannequin
+Ya usaste la otra variante|You already used the other variant|Tu as déjà utilisé l'autre variante
+Disponible en|Available in|Disponible dans
+Sin usos este turno|No uses left this turn|Plus d'utilisations ce tour
+PA insuficientes|Not enough AP|PA insuffisants
+No puedes lanzarlo ahí (alcance, línea o visión).|You can't cast it there (range, line or sight).|Impossible de le lancer ici (portée, ligne ou vue).
+Ya no puedes lanzarlo más sobre este muñeco este turno.|You can't cast it on this dummy again this turn.|Tu ne peux plus le lancer sur ce mannequin ce tour-ci.
+¡Golpe crítico!|Critical hit!|Coup critique !
+Lanzas|You cast|Tu lances
+empuja al muñeco|pushes dummy|pousse le mannequin
+atrae al muñeco|pulls dummy|attire le mannequin
+casillas|cells|cases
+casilla|cell|case
+empuje contra obstáculo:|collision damage:|dommages de poussée :
+empuje|pushback|poussée
+te teletransportas|you teleport|tu te téléportes
+derrotado|defeated|vaincu
+Toca una casilla naranja.|Tap an orange cell.|Touche une case orange.
+en línea|in line|en ligne
+en diagonal|diagonal|en diagonale
+sin línea de visión|no line of sight|sans ligne de vue
+No tienes PM suficientes.|You don't have enough MP.|Tu n'as pas assez de PM.
+Fin del turno|End of turn|Fin du tour
+de daño.|damage.|dommages.
+Tú|You|Toi
+estados marcados|states ticked|états cochés
+estado marcado|state ticked|état coché
+contra|vs|contre
+Turnos del combo|Combo turns|Tours du combo
+Empezar en el turno 1 del combate (recarga inicial)|Start on turn 1 of the fight (initial cooldown)|Commencer au tour 1 du combat (relance initiale)
+Mejores combos encontrados|Best combos found|Meilleurs combos trouvés
+Elige uno de los mejores combos|Pick one of the best combos|Choisis un des meilleurs combos
+Comparar con|Compare with|Comparer avec
+Ninguno|None|Aucun
+Copiar texto|Copy text|Copier le texte
+Descargar JSON|Download JSON|Télécharger le JSON
+Descargar imagen|Download image|Télécharger l'image
+Texto copiado.|Text copied.|Texte copié.
+No se pudo copiar: el navegador lo bloqueó.|Couldn't copy: the browser blocked it.|Copie impossible : le navigateur l'a bloquée.
+JSON descargado.|JSON downloaded.|JSON téléchargé.
+Preparando imagen…|Preparing image…|Préparation de l'image…
+Imagen descargada.|Image downloaded.|Image téléchargée.
+No se pudo crear la imagen.|Couldn't create the image.|Impossible de créer l'image.
+Mientras busca guarda los 10 mejores combos distintos que ha encontrado (dos combos con los mismos hechizos en otro orden cuentan como uno, y se queda el mejor orden). Pulsa un número para ver ese combo, elige otro en «Comparar con» para verlos lado a lado y exporta lo que estás viendo como texto, JSON o imagen PNG.|While searching it keeps the 10 best distinct combos it has found (two combos with the same spells in a different order count as one, and the best order is kept). Press a number to view that combo, pick another in "Compare with" to see them side by side, and export what you're viewing as text, JSON or a PNG image.|Pendant la recherche, il garde les 10 meilleurs combos différents trouvés (deux combos avec les mêmes sorts dans un autre ordre comptent pour un, et le meilleur ordre est conservé). Appuie sur un numéro pour voir ce combo, choisis-en un autre dans « Comparer avec » pour les voir côte à côte et exporte ce que tu vois en texte, JSON ou image PNG.
+Con varios turnos, el optimizador busca la secuencia completa: cada turno empieza con tus PA, los hechizos con recarga no vuelven a estar disponibles hasta que pasan sus turnos, la variante elegida se mantiene todo el combate y los estados que duran varios turnos siguen activos en los turnos siguientes. Si marcas «Empezar en el turno 1 del combate», también se cuenta la recarga inicial de cada hechizo.|With several turns, the optimizer searches the whole sequence: each turn starts with your AP, spells with a cooldown aren't available again until their turns have passed, the chosen variant is kept for the whole fight, and states that last several turns stay active in the following turns. If you tick "Start on turn 1 of the fight", each spell's initial cooldown is counted too.|Sur plusieurs tours, l'optimiseur cherche la séquence complète : chaque tour commence avec tes PA, les sorts avec relance ne redeviennent disponibles qu'une fois leurs tours écoulés, la variante choisie est gardée tout le combat et les états qui durent plusieurs tours restent actifs les tours suivants. Si tu coches « Commencer au tour 1 du combat », la relance initiale de chaque sort est aussi comptée.
+«Solo en este» marca los hechizos que no aparecen en el otro.|"Only in this one" marks spells that don't appear in the other.|« Seulement dans celui-ci » marque les sorts absents de l'autre.
+solo en este|only in this one|seulement dans celui-ci
+recarga|cooldown|relance
+sin hechizos útiles|no useful spells|aucun sort utile
+Pulsa un número para verlo|Press a number to view it|Appuie sur un numéro pour le voir
+en comparación|being compared|en comparaison
+encontrado en la generación|found at generation|trouvé à la génération
+generación|generation|génération
+media por turno|average per turn|moyenne par tour
+El combo|Combo|Le combo
+hace|does|fait
+respecto al combo|vs combo|par rapport au combo
+, con|, with|, avec
+frente a combo|vs combo|contre le combo
+frente a|vs|contre
+DoCombo · Optimizador de combo|DoCombo · Combo optimizer|DoCombo · Optimiseur de combo
+PA por turno|AP per turn|PA par tour
+distancia|distance|distance
+objetivo:|target:|cible :
+Diferencia: el combo|Difference: combo|Différence : le combo
+de daño más que el combo|more damage than combo|dommages de plus que le combo
+Otros combos guardados:|Other saved combos:|Autres combos enregistrés :
+daño total|total damage|dégâts totaux
+daño base|base damage|dommages de base
+Estado|State|État
+cayupi.github.io/DoCombo · daño esperado (media del jet y probabilidad de crítico)|cayupi.github.io/DoCombo · expected damage (average roll and critical chance)|cayupi.github.io/DoCombo · dégâts espérés (moyenne du jet et probabilité de critique)
+DoCombo es una herramienta de la comunidad, no afiliada a Ankama. Dofus, sus nombres, iconos y datos de juego son propiedad de Ankama; se usan solo como referencia. Datos de|DoCombo is a community tool, not affiliated with Ankama. Dofus, its names, icons and game data are the property of Ankama; they are used for reference only. Data from|DoCombo est un outil communautaire, non affilié à Ankama. Dofus, ses noms, icônes et données de jeu sont la propriété d'Ankama ; ils sont utilisés uniquement à titre de référence. Données de
+`;
+const li = L === 'en' ? 1 : 2;
+const D = new Map();
+for (const line of T.split('\n')) { const p = line.split('|'); if (p.length === 3 && p[0]) D.set(p[0], p[li]) }
+const TAKEN = new Set(D.values());
+// reglas con capturas: van antes de los fragmentos
+const R = (L === 'en' ? [
+  [/^Hechizos de (.+)$/, '$1 spells'],
+  [/Puntos de característica: (.+?) de (.+?) usados/, 'Characteristic points: $1 of $2 used'],
+  [/(\d) PA usados/, '$1 AP used'],
+  [/daño del combo (\d+) en (\d+) turnos/, 'combo $1 damage over $2 turns'],
+  [/daño del combo (\d+)/, 'combo $1 damage'],
+  [/(\d) en (\d+) turnos/, '$1 over $2 turns'],
+  [/(\d+) de (\d+) por ahora/, '$1 of $2 so far'],
+] : [
+  [/^Hechizos de ([AEIOUYaeiouy].*)$/, "Sorts d'$1"],
+  [/^Hechizos de (.+)$/, 'Sorts de $1'],
+  [/Puntos de característica: (.+?) de (.+?) usados/, 'Points de caractéristiques : $1 sur $2 utilisés'],
+  [/daño del combo (\d+) en (\d+) turnos/, 'dégâts du combo $1 en $2 tours'],
+  [/daño del combo (\d+)/, 'dégâts du combo $1'],
+  [/(\d) en (\d+) turnos/, '$1 en $2 tours'],
+  [/(\d+) de (\d+) por ahora/, "$1 sur $2 pour l'instant"],
+]);
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const keys = [...D.keys()].filter(k => k.length > 1).sort((a, b) => b.length - a.length);
+const FR = new RegExp('(?<![\\p{L}])(?:' + keys.map(esc).join('|') + ')(?![\\p{L}])', 'gu');
+const cache = new Map();
+function tr(s) {
+  if (!s || !/\p{L}{2}/u.test(s)) return s;
+  let c = cache.get(s); if (c !== undefined) return c;
+  const t = s.trim();
+  if (D.has(t)) c = s.replace(t, D.get(t));
+  else if (TAKEN.has(t)) c = s;
+  else {
+    c = s; for (const [re, to] of R) c = c.replace(re, to);
+    c = c.replace(FR, m => D.get(m));
+  }
+  if (cache.size > 5000) cache.clear();
+  cache.set(s, c); cache.set(c, c);
+  return c;
+}
+const ATTR = ['title', 'placeholder', 'aria-label', 'data-l'];
+const skip = el => el && (el.closest('script,style,[data-noi18n]'));
+function node(n) {
+  if (n.nodeType === 3) { if (skip(n.parentElement)) return; const v = n.nodeValue, w = tr(v); if (w !== v) n.nodeValue = w; return }
+  if (n.nodeType !== 1 || skip(n)) return;
+  for (const a of ATTR) if (n.hasAttribute(a)) { const v = n.getAttribute(a), w = tr(v); if (w !== v) n.setAttribute(a, w) }
+  const it = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let x; while ((x = it.nextNode())) {
+    if (x.nodeType === 3) { if (skip(x.parentElement)) continue; const v = x.nodeValue, w = tr(v); if (w !== v) x.nodeValue = w }
+    else for (const a of ATTR) if (x.hasAttribute(a)) { const v = x.getAttribute(a), w = tr(v); if (w !== v) x.setAttribute(a, w) }
+  }
+}
+// lienzo (imagen exportada) y portapapeles (texto exportado)
+const fT = CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { return fT.call(this, typeof t === 'string' ? tr(t) : t, ...a) };
+const mT = CanvasRenderingContext2D.prototype.measureText;
+CanvasRenderingContext2D.prototype.measureText = function (t) { return mT.call(this, typeof t === 'string' ? tr(t) : t) };
+if (navigator.clipboard && navigator.clipboard.writeText) {
+  const wt = navigator.clipboard.writeText.bind(navigator.clipboard);
+  navigator.clipboard.writeText = t => wt(String(t).split('\n').map(tr).join('\n'));
+}
+function start() {
+  document.title = tr(document.title);
+  node(document.body);
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      if (m.type === 'characterData') node(m.target);
+      else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); if (v) { const w = tr(v); if (w !== v) m.target.setAttribute(m.attributeName, w) } }
+      else for (const a of m.addedNodes) node(a);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
