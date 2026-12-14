@@ -343,11 +343,11 @@ pre,.scroll{overflow-x:auto}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=9"></script>
+<script src="i18n.js?v=10"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=4"></script>
 <script src="combate/reglas.js?v=1"></script>
-<script src="combate/combate.js?v=1"></script>
+<script src="combate/combate.js?v=2"></script>
 </head>
 <body>
 <header><div class="in">
@@ -520,7 +520,7 @@ pre,.scroll{overflow-x:auto}
 <main id="vC" hidden>
 <section class="p">
 <div class="top"><div><h2>Simulador de combate</h2><div class="sub" id="csub">Lanza tus hechizos contra muñecos de entrenamiento, turno a turno.</div></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="btn" id="crst">Reiniciar</button><button class="btn" id="crep" title="Descargar la semilla y las acciones de este combate">Guardar repetición</button><button class="btn" id="cload">Cargar repetición</button><input id="cfile" type="file" accept=".json,application/json" hidden></div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="btn" id="crst">Reiniciar</button></div></div>
 <div class="cbar">
 <div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
 <div class="f"><label for="cmap">Mapa</label><select id="cmap"><option value="ent">Entrenamiento</option><option value="kano">Kanojedo</option></select></div>
@@ -889,7 +889,7 @@ function mapLoad(k){
 }
 let CB=null,cFirst=true,cHover=null,cPlace=false,cPk=0,cFP=null;
 function fPos(n,me,obs){const out=[],tk=new Set([...obs,...MAP.holes,me.x+','+me.y]);for(let i=0;i<n;i++){let p=cFP&&cFP[i];if(!p||tk.has(p.join(','))||!MAP.cells.has(p.join(',')))p=MAP.fo.find(q=>!tk.has(q.join(',')));tk.add(p.join(','));out.push(p)}return out}
-function cPlaceMode(on){cPlace=on;cPk=0;const b=$('cplace');b.setAttribute('aria-pressed',on);b.textContent=on?'Listo':'Colocar muñecos';if(CB){if(on){CB.sel=null;cHover=null}else if(CB.S.acts.length&&cFP){cStart({...CB.cfg,seed:Math.random()*4294967296});return}$('chint').textContent=on?'Toca un muñeco para elegirlo y después una casilla libre para llevarlo allí. Pulsa «Listo» al terminar.':'';cDraw()}}
+function cPlaceMode(on){cPlace=on;cPk=0;const b=$('cplace');b.setAttribute('aria-pressed',on);b.textContent=on?'Listo':'Colocar muñecos';if(CB){if(on){CB.sel=null;cHover=null}else if(CB.played&&cFP){cStart({...CB.cfg,seed:Math.random()*4294967296});return}$('chint').textContent=on?'Toca un muñeco para elegirlo y después una casilla libre para llevarlo allí. Pulsa «Listo» al terminar.':'';cDraw()}}
 const iso=(x,y)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2+TH/2];
 const md=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
 const cl=a=>({...a,el:a.el?[...a.el]:undefined,rp:a.rp?[...a.rp]:undefined,rf:a.rf?[...a.rf]:undefined});
@@ -909,7 +909,7 @@ const ent=(x,y)=>DCC.ent(CB.S)(x,y),occ=(x,y)=>!MAP.G.walk(x,y)||ent(x,y);
 const WHY={variante:'Ya usaste la otra variante',usos:'Sin usos este turno',pa:'PA insuficientes',invocaciones:'Límite de invocaciones',rango:'No puedes lanzarlo ahí (alcance, línea o visión).',linea:'No puedes lanzarlo ahí (alcance, línea o visión).',vision:'No puedes lanzarlo ahí (alcance, línea o visión).',casilla:'No puedes lanzarlo ahí (alcance, línea o visión).',ocupada:'No puedes lanzarlo ahí (alcance, línea o visión).',objetivo:'Ya no puedes lanzarlo más sobre este muñeco este turno.',pm:'No tienes PM suficientes.'};
 function cWhy(o){const w=DCC.why(CB.E,CB.S,o);if(w==='recarga'){const n=CB.S.cd[o.s.id];return `Disponible en ${n} turno${n>1?'s':''}`}return w&&w!=='sep'?WHY[w]||w:''}
 function cRange(o){return DCM.rangeOf(o.g,CB.S.act?0:CB.S.hero.po)}
-// configuración del combate (todo lo que hace falta para repetirlo, salvo mapa y datos de invocaciones)
+// configuración del combate
 function cCfg(seed){
   const c=curClass(),tg=$('ctg').value,d0=tg==='m'?dfn():{rp:[0,0,0,0,0],rf:[0,0,0,0,0],rc:0,rm:0,pj:false,hp:0,sh:0,er:10,ren:0,eh:0},a0=att();applyStates(a0,d0,true);
   const eq=$('ue').checked&&E?totals().t:null;a0.pd=eq?(eq[84]||0):0;
@@ -920,11 +920,10 @@ function cCfg(seed){
     foes:fPos(n,MAP.me,MAP.obs.map(p=>p.join(','))).map(([x,y])=>({x,y})),hp0,d0,pr,pairOf,maxInv:1+(eq?(eq[26]||0):0),ctl:$('cctl').checked,tackle:Math.max(0,v('cplq')),states:[...ST],cd,
     sub:`${c.n} nivel ${v('lvl')} contra ${tg==='m'&&mon?mon[1]+' (grado '+(+$('mg').value+1)+')':'muñecos sin resistencias'}${ST.size?' · '+ST.size+' estado'+(ST.size>1?'s':'')+' marcado'+(ST.size>1?'s':''):''}`};
 }
-function cStart(cfg,acts){
+function cStart(cfg){
   if(MAP.k!==cfg.mapa){mapLoad(cfg.mapa);$('cmap').value=MAP.k;$('cbd').setAttribute('viewBox',`0 0 900 ${VH}`)}
   const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.S)}};
   $('csub').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
-  for(const a of acts||[]){const r=DCC.apply(CB.E,CB.S,a);if(!r.ok)break;for(const t of cText(r.ev,a))cLog(t)}
   cHover=null;cDraw();
 }
 function cInit(force){
@@ -995,7 +994,7 @@ function cAct(a){
   if(!CB||CB.busy)return;
   const r=DCC.apply(CB.E,CB.S,a);
   if(!r.ok){$('chint').textContent=WHY[r.why]||'';return}
-  $('chint').textContent='';cPlay(r.ev,a);
+  CB.played=true;$('chint').textContent='';cPlay(r.ev,a);
 }
 function cPick(i){
   if(!CB||CB.busy)return;
@@ -1007,23 +1006,13 @@ function cPick(i){
 }
 function cClick(x,y){
   if(!CB||CB.busy)return;
-  if(cPlace){const S=CB.S,fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(fi>=0){cPk=fi;cDraw();return}if(occ(x,y))return;const f=S.foes[cPk];if(f){f.x=x;f.y=y;cFP=S.foes.map(g=>[g.x,g.y]);CB.cfg.foes=S.foes.map(g=>({x:g.x,y:g.y}));if(!S.acts.length){S.foes.forEach((g,k)=>{g.x=CB.cfg.foes[k].x;g.y=CB.cfg.foes[k].y})}cPk=(cPk+1)%S.foes.length;cDraw()}return}
+  if(cPlace){const S=CB.S,fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(fi>=0){cPk=fi;cDraw();return}if(occ(x,y))return;const f=S.foes[cPk];if(f){f.x=x;f.y=y;cFP=S.foes.map(g=>[g.x,g.y]);CB.cfg.foes=S.foes.map(g=>({x:g.x,y:g.y}));if(!CB.played){S.foes.forEach((g,k)=>{g.x=CB.cfg.foes[k].x;g.y=CB.cfg.foes[k].y})}cPk=(cPk+1)%S.foes.length;cDraw()}return}
   if(CB.sel!==null){const o=CB.L[CB.sel];if(!DCC.whyAt(CB.E,CB.S,o,x,y))cAct({t:'cast',i:CB.sel,x,y});else{CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}return}
   if(occ(x,y))return;
   cAct({t:'move',x,y});
 }
 function cOver(x,y){if(!CB||cPlace||CB.busy)return;const k=x+','+y;if(cHover===k)return;cHover=k;cDraw()}
 function cEnd(){cAct({t:'end'})}
-// repeticiones: configuración + semilla + acciones (JSON)
-function cRepSave(){
-  if(!CB)return;const rep={app:'DoCombo',tipo:'repeticion',v:DCC.VERSION,fecha:new Date().toISOString(),cfg:CB.cfg,acts:CB.S.acts};
-  optDl(new Blob([JSON.stringify(rep)],{type:'application/json'}),`docombo-repeticion-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`);
-}
-async function cRepLoad(file){
-  try{const rep=JSON.parse(await file.text());if(rep.app!=='DoCombo'||rep.tipo!=='repeticion'||!rep.cfg||!Array.isArray(rep.acts))throw 0;
-    cPlaceMode(false);cStart(rep.cfg,rep.acts);$('chint').textContent=`Repetición cargada: ${rep.acts.length} acciones.`}
-  catch(e){$('chint').textContent='Ese archivo no es una repetición de DoCombo.'}
-}
 let FQ=[];
 function cFloat(p,txt,col,dy){const [X,Y]=iso(p.x,p.y);FQ.push(`<text x="${X}" y="${Y-82-(dy||0)}" text-anchor="middle" class="fl" fill="${col}">${esc(txt)}</text>`)}
 function cFx(p,cells,col,crit){
@@ -1325,7 +1314,6 @@ document.addEventListener('keydown',e=>{if($('vC').hidden||!CB||e.target.matches
 $('cbd').addEventListener('mouseover',e=>{const p=e.target.closest('[data-x]');if(p)cOver(+p.dataset.x,+p.dataset.y)});
 $('cbd').addEventListener('mouseleave',()=>{if(CB&&cHover){cHover=null;cDraw()}});
 for(const id of ['ctg','cn','cvar','cmap','cplq','cctl'])$(id).addEventListener('input',()=>cInit(true));
-$('crep').addEventListener('click',cRepSave);$('cload').addEventListener('click',()=>$('cfile').click());$('cfile').addEventListener('change',e=>{const f=e.target.files[0];if(f)cRepLoad(f);e.target.value=''});
 for(const [b,t] of [['tC','C'],['tG','G']])$(b).addEventListener('click',()=>{tab=t;$('tC').setAttribute('aria-selected',t==='C');$('tG').setAttribute('aria-selected',t==='G');$('clase').disabled=t==='G';render()});
 
 async function getJSON(u,lbl){

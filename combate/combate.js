@@ -2,7 +2,7 @@
    - Todo el estado vive en un objeto S serializable (JSON / structuredClone): se puede clonar para previsualizar y guardar.
    - Lo fijo (mapa, hechizos, datos de invocaciones, opciones) va aparte en E y no se clona.
    - Las acciones ({t:'move',x,y} · {t:'cast',i,x,y} · {t:'end'}) devuelven eventos ({k:'dmg',…}); el render solo pinta eventos.
-   - El azar sale de un generador con semilla guardado en S (repeticiones = configuración + semilla + lista de acciones).
+   - El azar sale de un generador con semilla guardado en S (la misma semilla y las mismas acciones dan el mismo combate).
      También admite tiradas forzadas (mínimo / medio / máximo, crítico sí o no) para previsualizar y calcular la esperanza.
    - Cada efecto se resuelve con un manejador por actionId (HANDLERS). */
 (function (root, factory) {
@@ -51,7 +51,7 @@
     const E = { G: cfg.G, L: cfg.L, data: cfg.data || { sp: {}, inv: {} }, lvl: cfg.lvl || 200, pairOf: cfg.pairOf || {}, maxInv: cfg.maxInv || 1, ctl: cfg.ctl !== false, tackle: cfg.tackle || 0, states: cfg.states || [], pa: cfg.hero.pa, pm: cfg.hero.pm };
     const h = cfg.hero, d0 = cfg.d0;
     const S = {
-      v: VERSION, turn: 1, rng: { s: (cfg.seed >>> 0) || 1, n: 0 }, seed: (cfg.seed >>> 0) || 1, acts: [],
+      v: VERSION, turn: 1, rng: { s: (cfg.seed >>> 0) || 1, n: 0 }, seed: (cfg.seed >>> 0) || 1,
       hero: { id: 'h', x: h.x, y: h.y, hp: h.hp, hpMax: h.hp, a0: h.a0, po: h.po || 0, esc: h.esc || 0 },
       pa: h.pa, pm: h.pm, act: null, heroPos: null, cur: null,
       foes: cfg.foes.map((p, k) => ({ id: 'f' + (k + 1), i: k + 1, x: p.x, y: p.y, hp: cfg.hp0, hp0: cfg.hp0, sh: d0.sh || 0, eh: 0, dmg: 0, st: {}, dead: 0 })),
@@ -330,11 +330,10 @@
     ev.push({ k: 'turn', who: 'h', n: S.turn });
     return { ok: true, ev };
   }
-  // aplica una acción y la apunta en S.acts (para repeticiones). R: generador (por defecto, el de la semilla del estado)
+  // aplica una acción. R: generador (por defecto, el de la semilla del estado)
   function apply(E, S, a, R) {
     const r = R || seeded(S);
     const out = a.t === 'move' ? move(E, S, a.x, a.y) : a.t === 'cast' ? cast(E, S, a.i, a.x, a.y, r) : a.t === 'end' ? end(E, S, r) : { ok: false, why: 'accion', ev: [] };
-    if (out.ok && !R) S.acts.push(a);
     return out;
   }
 
@@ -350,12 +349,6 @@
     for (const id of new Set([...Object.keys(n1), ...Object.keys(c1)])) out[id] = { n: [n0[id] || 0, n1[id] || 0], c: [c0[id] || 0, c1[id] || 0], exp: (1 - p) * (na[id] || 0) + p * (ca[id] || 0), p };
     return out;
   }
-  // repetición: configuración + semilla + acciones → mismo combate
-  function replay(cfg, acts) {
-    const { E, S } = create(cfg), evs = [];
-    for (const a of acts) evs.push(apply(E, S, a));
-    return { E, S, evs };
-  }
 
-  return { VERSION, create, apply, move, cast, end, preview, replay, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent };
+  return { VERSION, create, apply, move, cast, end, preview, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent };
 });
