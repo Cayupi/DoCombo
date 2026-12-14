@@ -26,7 +26,7 @@ function selector() {
   g.addEventListener('click', e => {
     const b = e.target.closest('button[data-lang]'); if (!b || b.dataset.lang === L) return;
     try { localStorage.setItem(KEY, b.dataset.lang) } catch (e) {}
-    const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u.href;
+    const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); location.replace(u.href) } else location.reload();
   });
   g.dataset.noi18n = '1';
   host.appendChild(g);
