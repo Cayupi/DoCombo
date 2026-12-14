@@ -1475,7 +1475,7 @@ async function getJSON(u,lbl){
     try{XD=await getJSON('extra.json?v='+DV,'glifos e invocaciones')}catch(e){console.error(e)}
     for(const m of M)m.k=m[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
     $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
-    const baseSt=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
+    const baseSt=`${H.clases.length} clases · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
     const s=load();
     if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj;$('oI').checked=!!s.oI;for(const x of s.st||[])ST.add(x)}
     else $('clase').value=8;
