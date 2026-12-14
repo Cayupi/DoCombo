@@ -46,6 +46,10 @@ function apply(name, d, o) {
     (d.comunes || []).forEach(sp);
   } else if (name === 'monstruos') {
     for (const m of d) if (o.m[m[0]]) m[1] = o.m[m[0]];
+  } else if (name === 'extra') {
+    const k = L === 'en' ? 0 : 1;
+    for (const id in d.sp || {}) { const t = d.sp[id].i; if (t && t[k]) d.sp[id].n = t[k] }
+    for (const id in d.inv || {}) { const t = d.inv[id].i; if (t && t[k]) d.inv[id].n = t[k] }
   } else if (name === 'equipo') {
     for (const k in d.types || {}) if (o.t[k]) d.types[k] = o.t[k];
     for (const k in d.chars || {}) if (o.c[k]) d.chars[k] = o.c[k];
@@ -55,7 +59,7 @@ function apply(name, d, o) {
   return d;
 }
 window.fetch = async function (u, opt) {
-  const m = typeof u === 'string' && u.match(/(?:^|\/)(hechizos|monstruos|equipo)\.json/);
+  const m = typeof u === 'string' && u.match(/(?:^|\/)(hechizos|monstruos|equipo|extra)\.json/);
   if (!m) return ofetch(u, opt);
   const [r, o] = await Promise.all([ofetch(u, opt), overlay()]);
   if (!r.ok || !o) return r;
@@ -319,6 +323,55 @@ piezas|pieces|pièces
 sin bonus|no bonus|sans bonus
 Sin sets activos.|No active sets.|Aucune panoplie active.
 Arma:|Weapon:|Arme :
+PdV que te faltan|HP you are missing|PdV qui te manquent
+Para los hechizos que pegan según tus PdV faltantes o erosionados|For spells that hit based on your missing or eroded HP|Pour les sorts qui frappent selon tes PdV manquants ou érodés
+Puntos de escudo del objetivo: absorben el daño antes que los PdV y no se erosionan|Target's shield points: they absorb damage before HP and are not eroded|Points de bouclier de la cible : ils absorbent les dégâts avant les PdV et ne sont pas érodés
+% erosión|% erosion|% érosion
+Parte del daño a PdV que se pierde de forma permanente. 10 % de base|Share of HP damage that is lost permanently. 10% by default|Part des dégâts aux PdV perdue définitivement. 10 % de base
+Reenvío de daños|Damage reflection|Renvoi de dommages
+Daño que el objetivo te devuelve por cada golpe directo|Damage the target sends back to you for each direct hit|Dégâts que la cible te renvoie à chaque coup direct
+Contar glifos y trampas|Count glyphs and traps|Compter glyphes et pièges
+Contar invocaciones|Count summons|Compter les invocations
+glifos e invocaciones|glyphs and summons|glyphes et invocations
+Daño que te devuelve el objetivo (reenvío):|Damage the target sends back (reflection):|Dégâts renvoyés par la cible (renvoi) :
+Escudo que te da:|Shield it gives you:|Bouclier qu'il te donne :
+puntos|points|points
+por activación|per trigger|par déclenchement
+dura|lasts|dure
+de daño por turno|damage per turn|dommages par tour
+no ataca|does not attack|n'attaque pas
+invocación|summon|invocation
+invoca|summons|invoque
+Invoca|Summons|Invoque
+Invocación:|Summon:|Invocation :
+glifo|glyph|glyphe
+Glifo|Glyph|Glyphe
+Glifo:|Glyph:|Glyphe :
+trampa|trap|piège
+Trampa|Trap|Piège
+Trampa:|Trap:|Piège :
+escudo|shield|bouclier
+de escudo|shield|de bouclier
+Escudo:|Shield:|Bouclier :
+% PdV erosionados del objetivo|% of target's eroded HP|% des PdV érodés de la cible
+% PdV erosionados propios|% of your eroded HP|% de tes PdV érodés
+% PdV que te faltan|% of your missing HP|% de tes PdV manquants
+PdV erosionados|eroded HP|PdV érodés
+glifos o invocación:|glyphs or summon:|glyphes ou invocation :
+te devuelve por reenvío|reflected back to you|renvoyés vers toi
+invocas a|you summon|tu invoques
+coloca una trampa|places a trap|pose un piège
+coloca un glifo|places a glyph|pose un glyphe
+no hay casilla libre para invocar|no free cell to summon|aucune case libre pour invoquer
+límite de invocaciones|summon limit|limite d'invocations
+Límite de invocaciones|Summon limit|Limite d'invocations
+activado|triggered|déclenché
+el reenvío te quita|reflection costs you|le renvoi te retire
+al muñeco|to dummy|au mannequin
+Turno de los demás|Others' turn|Tour des autres
+Golpe con el arma equipada|Hit with the equipped weapon|Coup avec l'arme équipée
+zona|area|zone
+por casilla|per cell|par case
 Golpe con el arma equipada.|Hit with the equipped weapon.|Coup avec l'arme équipée.
 Catálogo|Catalogue|Catalogue
 Cerrar|Close|Fermer
