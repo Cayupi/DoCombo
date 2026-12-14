@@ -276,6 +276,31 @@ pre,.scroll{overflow-x:auto}
 .combo li{display:grid;grid-template-columns:2.2em 32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);counter-increment:c;font-size:15px;position:relative}
 .combo li::before{content:counter(c);font-family:var(--fd);font-weight:600;color:var(--sup);font-size:14px;width:1.9em;height:1.9em;display:grid;place-items:center;border-radius:50%;background:var(--supS)}
 .combo .ico{margin:0}
+.otop{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.otoph{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.otoph h3{font-size:15px}
+#otb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.rk{--c:var(--sup);all:unset;box-sizing:border-box;min-width:64px;min-height:52px;padding:4px 8px;border:2px solid var(--c);border-radius:10px;display:grid;place-items:center;align-content:center;gap:0;cursor:pointer;background:color-mix(in srgb,var(--c) 9%,var(--panel));color:var(--ink);text-align:center;transition:background .15s,box-shadow .15s,transform .1s}
+.rk b{font-family:var(--fd);font-weight:600;font-size:17px;line-height:1.1}
+.rk span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rk:hover{background:color-mix(in srgb,var(--c) 20%,var(--panel))}
+.rk[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,var(--panel));box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px -4px var(--c);transform:translateY(-1px)}
+.rk[aria-pressed=true] span{color:var(--ink)}
+.rk.cmp{border-style:dashed}
+.rk:focus-visible{outline:3px solid var(--sup);outline-offset:4px}
+.r1{--c:light-dark(#a66a00,#f4be4a)}.r2{--c:light-dark(#4936b8,#a89cff)}.r3{--c:light-dark(#1f7a43,#5fd08a)}.r4{--c:light-dark(#2366b0,#6fb0f0)}.r5{--c:light-dark(#b3361b,#ff8a6e)}
+.r6{--c:light-dark(#7a3fa8,#d09cf5)}.r7{--c:light-dark(#0f7373,#5ed3d3)}.r8{--c:light-dark(#8a5a2b,#d9a46e)}.r9{--c:light-dark(#b0306a,#f08ab8)}.r10{--c:light-dark(#5d5875,#a7a2bd)}
+.oact{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px}
+.oact .f{min-width:200px;flex:1 1 200px;max-width:320px}
+.oact .btn{min-height:44px}
+.ocols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px 22px}
+.ocol{min-width:0}
+.ocolh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:10px 0 6px;border-bottom:2px solid var(--c)}
+.ocolh b{font-family:var(--fd);font-weight:600;font-size:16px}
+.ocolh .v{font-family:var(--fd);font-weight:600;font-size:20px;color:var(--num);font-variant-numeric:tabular-nums}
+.odiff{margin:12px 0 0;padding:8px 12px;border-radius:10px;background:var(--supS);font-size:14px}
+.odiff b{font-variant-numeric:tabular-nums}
+.tag.only{border-color:var(--sup);color:var(--sup);background:var(--panel)}
 .combo li.tn{display:flex;gap:10px;align-items:baseline;counter-increment:none;padding:12px 0 6px;border-bottom:2px solid var(--line);font-family:var(--fd)}
 .combo li.tn::before{content:none}
 .combo .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -409,9 +434,21 @@ pre,.scroll{overflow-x:auto}
 <div class="prog" title="Tiempo sin mejora respecto al límite de parada"><i id="obar"></i></div>
 <div class="ochart" id="ochart" hidden><svg id="osvg" viewBox="0 0 600 170" role="img" aria-label="Mejor daño por generación (eje de generaciones logarítmico)"></svg></div>
 <div id="oprog" class="sub" aria-live="polite" style="margin-top:6px">Pulsa «Buscar combo» para empezar. La búsqueda sigue sola y para cuando lleva el tiempo indicado sin mejorar.</div>
-<ol id="ores" class="combo"></ol>
+<div class="otop" id="otop" hidden>
+<div class="otoph"><h3>Mejores combos encontrados</h3><span class="sub" id="otopn"></span></div>
+<div id="otb" role="group" aria-label="Elige uno de los mejores combos"></div>
+<div class="oact">
+<div class="f"><label for="ocmp">Comparar con</label><select id="ocmp"><option value="-1">Ninguno</option></select></div>
+<button class="btn" type="button" id="oexT">Copiar texto</button>
+<button class="btn" type="button" id="oexJ">Descargar JSON</button>
+<button class="btn" type="button" id="oexP">Descargar imagen</button>
+<span class="sub" id="oexm" role="status" aria-live="polite"></span>
+</div>
+</div>
+<div id="ores"></div>
 <details><summary>Qué tiene en cuenta</summary>
 <p>Cada generación evalúa una población de combos, conserva los mejores y crea nuevos cruzándolos y mutándolos. No hay un número fijo de generaciones: la búsqueda continúa mientras siga mejorando y se detiene sola cuando pasa el tiempo indicado (y al menos 200 generaciones) sin encontrar un combo mejor. Cuando se estanca, sube la mutación para explorar combinaciones nuevas. Puedes pausarla, reanudarla o detenerla. Se respetan el coste en PA, los usos por turno y por objetivo, los hechizos con recarga (una vez por turno), las variantes y el alcance.</p>
+<p>Mientras busca guarda los 10 mejores combos distintos que ha encontrado (dos combos con los mismos hechizos en otro orden cuentan como uno, y se queda el mejor orden). Pulsa un número para ver ese combo, elige otro en «Comparar con» para verlos lado a lado y exporta lo que estás viendo como texto, JSON o imagen PNG.</p>
 <p>Con varios turnos, el optimizador busca la secuencia completa: cada turno empieza con tus PA, los hechizos con recarga no vuelven a estar disponibles hasta que pasan sus turnos, la variante elegida se mantiene todo el combate y los estados que duran varios turnos siguen activos en los turnos siguientes. Si marcas «Empezar en el turno 1 del combate», también se cuenta la recarga inicial de cada hechizo.</p>
 <p>Los hechizos que lanzas durante el turno aplican sus estados a los hechizos siguientes: características, potencia, daños, % de daños finales, PA extra, bonus de daño del propio hechizo (por ejemplo, Acumulación) y bajadas de resistencia del objetivo. El daño es el esperado (media del jet y probabilidad de crítico).</p>
 <p>Supuestos: no se cuentan las penalizaciones de PA del turno siguiente, ni los efectos que dependen de otro estado, empujes o invocaciones. El arma se usa como mucho una vez por turno.</p>
@@ -639,7 +676,7 @@ function sim(gen,X,trace){
       if(o.g.int>0)cd.set(sid,o.g.int);
       const b=o.b;if(b.self.length||b.foe.length||b.boost.length){applyB(a,d,b,X.melee);act.push({i,left:b.dur});key+=i+','}
       if(b.ap)ap+=b.ap;for(const [sp,x] of b.boost)boost.set(sp,(boost.get(sp)||0)+x);
-      if(trace)steps.push({o,e,ap,tot,bo,t});
+      if(trace)steps.push({i,o,e,ap,tot,bo,t});
       if(ap<=0)break;
     }
     if(trace)turns.push({dmg:tt,ap:sp});
@@ -665,7 +702,7 @@ function oChart(h,gen,bf){
 function optimize(){
   if(RUN&&!RUN.done){RUN.paused=!RUN.paused;if(RUN.paused){oState('pau','En pausa');$('obtn').textContent='Reanudar'}else{oState('run','Ejecutándose');$('obtn').textContent='Pausa';RUN.go()}return}
   if(!H)return;const X=optCtx();
-  if(!X.C.length){$('oprog').textContent='No hay hechizos utilizables con estos ajustes.';$('ores').innerHTML='';$('okpi').innerHTML='';return}
+  if(!X.C.length){$('oprog').textContent='No hay hechizos utilizables con estos ajustes.';$('ores').innerHTML='';$('okpi').innerHTML='';$('otop').hidden=true;OPT=null;return}
   const N=X.C.length,rnd=k=>Math.floor(Math.random()*k),R=()=>rnd(N);
   const minAp=Math.min(...X.C.map(o=>o.g.ap)),extra=X.C.reduce((s,o)=>s+o.b.ap*o.lim,0);
   const L1=Math.min(48,Math.ceil((X.ap+extra)/minAp)+4),T=X.T,L=L1*T;X.L=L1;
@@ -678,7 +715,8 @@ function optimize(){
   let fit=pop.map(g=>sim(g,X)),gen=0,best=null,bf=-1,since=0,el=0,tImp=0,t0=0,prevBf=null;
   const cur=()=>el+(t0?performance.now()-t0:0);
   const hist=[];
-  const track=()=>{let up=false;for(let i=0;i<P;i++)if(fit[i]>bf+1e-9){bf=fit[i];best=pop[i].slice();up=true}if(up){if(hist.length)prevBf=hist[hist.length-1][1];since=0;tImp=cur();hist.push([gen,bf])}};track();
+  OPT={X,top:[],sel:0,cmp:-1,ver:0,shown:'',meta:optMeta(X)};$('otop').hidden=true;$('oexm').textContent='';
+  const track=()=>{let up=false;for(let i=0;i<P;i++){if(fit[i]>bf+1e-9){bf=fit[i];best=pop[i].slice();up=true}if(topAdd(OPT.top,pop[i],fit[i],gen,X))OPT.ver++}if(up){if(hist.length)prevBf=hist[hist.length-1][1];since=0;tImp=cur();hist.push([gen,bf])}};track();
   const run=RUN={paused:false,done:false,stop:false};
   $('obtn').textContent='Pausa';$('ostop').hidden=false;$('ochart').hidden=false;oState('run','Ejecutándose');
   const tour=()=>{let b=rnd(P);for(let k=0;k<2;k++){const c=rnd(P);if(fit[c]>fit[b])b=c}return pop[b]};
@@ -687,7 +725,7 @@ function optimize(){
   const ui=()=>{$('ogn').textContent=gen;$('osn').textContent=since;$('otm').textContent=(el/1000).toFixed(el<1e4?1:0)+' s';
     $('oss').textContent=((el-tImp)/1000).toFixed(1)+' s';$('obar').style.width=Math.min(100,(el-tImp)/PAT*100).toFixed(1)+'%';oChart(hist,gen,bf);
     if(!run.done)$('oprog').textContent=`Mejor daño ${f1(bf)}${prevBf!=null?` (+${f1(bf-prevBf)} respecto al anterior mejor)`:''} · ${N} hechizos candidatos · se detendrá tras ${PAT/1000} s sin mejora`;
-    showCombo(X,best)};
+    renderOpt()};
   const step=()=>{
     if(run.stop||run.done)return;if(run.paused){ui();return}
     t0=performance.now();
@@ -713,16 +751,111 @@ function optimize(){
   run.halt=()=>{run.stop=true;finish('stop');ui()};
   step();
 }
-function showCombo(X,best){
-  const r=sim(best,X,true),hp=v('mhp'),T=X.T,pa=r.steps.reduce((s,x)=>s+x.o.g.ap,0);
-  $('okpi').innerHTML=`<div><b>${f1(r.tot)}</b><span>daño del combo${T>1?' en '+T+' turnos':''}</span></div>${T>1?`<div><b>${f1(r.tot/T)}</b><span>media por turno</span></div>`:''}<div><b>${pa} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(r.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
+// --- top 10, comparación y exportación ---
+let OPT=null;const RC=10;
+function topAdd(T,g,f,gen,X){
+  if(!(f>0))return false;
+  if(T.length>=RC&&f<=T[T.length-1].f+1e-9)return false;
+  const r=sim(g,X,true),k=r.steps.map(s=>s.t*1e4+s.i).sort((a,b)=>a-b).join(',');
+  const j=T.findIndex(t=>t.k===k);
+  if(j>=0){if(f<=T[j].f+1e-9)return false;T[j].g=g.slice();T[j].f=f}
+  else T.push({k,g:g.slice(),f,gen});
+  T.sort((a,b)=>b.f-a.f);if(T.length>RC)T.length=RC;return true;
+}
+function optMeta(X){return{clase:curClass().n,nivel:v('lvl'),pa:X.ap,distancia:Math.max(1,v('dist')),turnos:X.T,objetivo:mon?mon[1]:'',fecha:new Date().toISOString()}}
+function optTrace(i){const O=OPT,r=sim(O.top[i].g,O.X,true);r.pa=r.steps.reduce((s,x)=>s+x.o.g.ap,0);r.rank=i;r.gen=O.top[i].gen;return r}
+const sgn=x=>(x>=0?'+':'−')+f1(Math.abs(x));
+function stepLi(s,only,T){const {o,e,tot,bo}=s;return `<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}${o.g.int>0&&T>1?' · recarga '+o.g.int+' turno'+(o.g.int>1?'s':''):''}</span>${only?'<span class="tag only">solo en este</span>':''}${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}${o.b.dur>1?' ('+o.b.dur+' turnos)':''}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`}
+function listHTML(r,os,T){
   let h='',lt=-1;
-  for(const {o,e,tot,bo,t} of r.steps){
-    if(T>1&&t!==lt){for(let u=lt+1;u<=t;u++)h+=`<li class="tn"><b>Turno ${u+1}</b><span class="sub">${f1(r.turns[u].dmg)} de daño · ${r.turns[u].ap} PA</span></li>`;lt=t}
-    h+=`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}${o.g.int>0&&T>1?' · recarga '+o.g.int+' turno'+(o.g.int>1?'s':''):''}</span>${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}${o.b.dur>1?' ('+o.b.dur+' turnos)':''}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`;
+  for(const s of r.steps){
+    if(T>1&&s.t!==lt){for(let u=lt+1;u<=s.t;u++)h+=`<li class="tn"><b>Turno ${u+1}</b><span class="sub">${f1(r.turns[u].dmg)} de daño · ${r.turns[u].ap} PA</span></li>`;lt=s.t}
+    h+=stepLi(s,os&&!os.has(s.o.s.id),T);
   }
   if(T>1)for(let u=lt+1;u<T;u++)h+=`<li class="tn"><b>Turno ${u+1}</b><span class="sub">sin hechizos útiles</span></li>`;
-  $('ores').innerHTML=h;
+  return `<ol class="combo">${h}</ol>`;
+}
+function colHTML(r,other){
+  const os=new Set(other.steps.map(s=>s.o.s.id));
+  return `<div class="ocol r${r.rank+1}"><div class="ocolh"><span><b>Combo ${r.rank+1}</b> <span class="sub">${r.pa} PA · ${r.steps.length} hechizos · gen. ${r.gen}</span></span><span class="v">${f1(r.tot)}</span></div>${listHTML(r,os,OPT.X.T)}</div>`;
+}
+function renderOpt(force){
+  const O=OPT;if(!O||!O.top.length)return;const T=O.top;
+  if(O.sel>=T.length)O.sel=0;if(O.cmp>=T.length||O.cmp===O.sel)O.cmp=-1;
+  const sig=O.ver+'|'+O.sel+'|'+O.cmp;if(!force&&sig===O.shown)return;O.shown=sig;
+  $('otop').hidden=false;
+  $('otopn').textContent=T.length<RC?`${T.length} de ${RC} por ahora`:'Pulsa un número para verlo';
+  const fb=document.activeElement&&document.activeElement.closest?document.activeElement.closest('#otb [data-r]'):null;
+  $('otb').innerHTML=T.map((t,i)=>`<button type="button" class="rk r${i+1}${i===O.cmp?' cmp':''}" data-r="${i}" aria-pressed="${i===O.sel}" aria-label="Combo ${i+1}: ${f1(t.f)} de daño${i===O.cmp?', en comparación':''}" title="Combo ${i+1} · ${f1(t.f)} de daño · encontrado en la generación ${t.gen}"><b>${i+1}</b><span>${f1(t.f)}</span></button>`).join('');
+  if(fb){const b=$('otb').querySelector(`[data-r="${fb.dataset.r}"]`);b&&b.focus()}
+  if(document.activeElement!==$('ocmp'))$('ocmp').innerHTML='<option value="-1">Ninguno</option>'+T.map((t,i)=>i===O.sel?'':`<option value="${i}"${i===O.cmp?' selected':''}>Combo ${i+1} · ${f1(t.f)} de daño</option>`).join('');
+  const A=optTrace(O.sel),hp=v('mhp');
+  const NT=O.X.T;$('okpi').innerHTML=`<div><b>${f1(A.tot)}</b><span>daño del combo ${O.sel+1}${NT>1?' en '+NT+' turnos':''}</span></div>${NT>1?`<div><b>${f1(A.tot/NT)}</b><span>media por turno</span></div>`:''}<div><b>${A.pa} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(A.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
+  if(O.cmp<0){$('ores').innerHTML=listHTML(A,null,NT);return}
+  const B=optTrace(O.cmp),d=A.tot-B.tot,pc=B.tot>0?d/B.tot*100:0;
+  $('ores').innerHTML=`<p class="odiff">El combo ${O.sel+1} hace <b>${sgn(d)}</b> de daño (${pc>=0?'+':'−'}${Math.abs(pc).toLocaleString('es',{maximumFractionDigits:1})} %) respecto al combo ${O.cmp+1}, con ${A.pa} PA frente a ${B.pa} PA. «Solo en este» marca los hechizos que no aparecen en el otro.</p><div class="ocols">${colHTML(A,B)}${colHTML(B,A)}</div>`;
+}
+function optView(){const O=OPT;const L=[optTrace(O.sel)];if(O.cmp>=0)L.push(optTrace(O.cmp));return L}
+function optText(){
+  const O=OPT,m=O.meta,L=optView(),out=[`DoCombo · Optimizador de combo`,`${m.clase} · nivel ${m.nivel} · ${m.pa} PA por turno${m.turnos>1?' · '+m.turnos+' turnos':''} · distancia ${m.distancia}${m.objetivo?' · objetivo: '+m.objetivo:''}`,''];
+  for(const r of L){out.push(`Combo ${r.rank+1}: ${f1(r.tot)} de daño (${r.pa} PA, generación ${r.gen})`);let lt=-1;r.steps.forEach((s,k)=>{if(m.turnos>1&&s.t!==lt){lt=s.t;out.push(`  Turno ${s.t+1} (${f1(r.turns[s.t].dmg)} de daño)`)}out.push(`  ${k+1}. ${s.o.s.n} (${s.o.g.ap} PA) — ${f1(s.e)}`)});out.push('')}
+  if(L.length>1){const d=L[0].tot-L[1].tot,[w,l]=d>=0?L:[L[1],L[0]];out.push(`Diferencia: el combo ${w.rank+1} hace ${f1(Math.abs(d))} de daño más que el combo ${l.rank+1}`)}
+  out.push('Otros combos guardados: '+O.top.map((t,i)=>`${i+1}) ${f1(t.f)}`).join(' · '));
+  return out.join('\n');
+}
+function optMsg(t){const e=$('oexm');e.textContent=t;clearTimeout(optMsg.t);optMsg.t=setTimeout(()=>e.textContent='',4000)}
+async function optCopy(){
+  if(!OPT)return;const t=optText();
+  try{await navigator.clipboard.writeText(t);optMsg('Texto copiado.')}
+  catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();optMsg(ok?'Texto copiado.':'No se pudo copiar: el navegador lo bloqueó.')}
+}
+function optDl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const optName=ext=>'docombo-'+OPT.meta.clase.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+(OPT.sel+1)+(OPT.cmp>=0?'-vs-'+(OPT.cmp+1):'')+'.'+ext;
+function optJSON(){
+  if(!OPT)return;const O=OPT;
+  const combos=O.top.map((t,i)=>{const r=optTrace(i);return{puesto:i+1,dano:Math.round(r.tot),pa:r.pa,generacion:t.gen,turnos:r.turns.map(u=>({dano:Math.round(u.dmg),pa:u.ap})),hechizos:r.steps.map(s=>({turno:s.t+1,id:s.o.s.id,nombre:s.o.s.n,arma:!!s.o.wpn,pa:s.o.g.ap,dano:Math.round(s.e),total:Math.round(s.tot)}))}});
+  optDl(new Blob([JSON.stringify({app:'DoCombo',ajustes:O.meta,seleccionado:O.sel+1,comparado:O.cmp>=0?O.cmp+1:null,combos},null,2)],{type:'application/json'}),optName('json'));optMsg('JSON descargado.');
+}
+const optImg=src=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src});
+async function optPNG(){
+  if(!OPT)return;const O=OPT,m=O.meta,L=optView();optMsg('Preparando imagen…');
+  try{await document.fonts.ready}catch(e){}
+  const srcs=new Set();for(const r of L)for(const s of r.steps)srcs.add(s.o.wpn?`ii/t${s.o.s.it[2]}.webp`:`ic/${s.o.spr}.webp`);
+  const IM={};await Promise.all([...srcs].map(async u=>IM[u]=await optImg(u)));
+  const RCOL=['#a66a00','#4936b8','#1f7a43','#2366b0','#b3361b','#7a3fa8','#0f7373','#8a5a2b','#b0306a','#5d5875'];
+  const CW=520,PAD=24,HD=78,CH=58,RW=46,n=Math.max(...L.map(r=>r.steps.length)),dif=L.length>1?34:0;
+  const W=PAD*2+CW*L.length+(L.length-1)*24,Hh=HD+16+dif+CH+n*RW+40,k=2;
+  const cv=document.createElement('canvas');cv.width=W*k;cv.height=Hh*k;const c=cv.getContext('2d');c.scale(k,k);
+  const FD='Unbounded, Onest, system-ui, sans-serif',FB='Onest, system-ui, sans-serif';
+  c.fillStyle='#efeef4';c.fillRect(0,0,W,Hh);
+  c.fillStyle='#1f1a3d';c.fillRect(0,0,W,HD);c.fillStyle='#f0b030';c.fillRect(0,HD-4,W,4);
+  c.textBaseline='alphabetic';c.fillStyle='#fff';c.font=`600 24px ${FD}`;c.fillText('DoCombo',PAD,38);
+  c.fillStyle='#c9c5d8';c.font=`500 14px ${FB}`;c.fillText(`${m.clase} · nivel ${m.nivel} · ${m.pa} PA por turno${m.turnos>1?' · '+m.turnos+' turnos':''} · distancia ${m.distancia}${m.objetivo?' · '+m.objetivo:''}`,PAD,60);
+  c.textAlign='right';c.fillText('Optimizador de combo',W-PAD,38);c.textAlign='left';
+  let y0=HD+16;
+  if(dif){const d=L[0].tot-L[1].tot;c.fillStyle='#ece9fb';c.beginPath();c.roundRect(PAD,y0,W-PAD*2,26,8);c.fill();c.fillStyle='#1d1933';c.font=`600 14px ${FB}`;c.fillText(`Combo ${L[0].rank+1} frente a combo ${L[1].rank+1}: ${sgn(d)} de daño`,PAD+12,y0+18);y0+=dif}
+  L.forEach((r,ci)=>{
+    const x=PAD+ci*(CW+24),col=RCOL[r.rank],os=L.length>1?new Set(L[1-ci].steps.map(s=>s.o.s.id)):null;
+    c.fillStyle='#fff';c.beginPath();c.roundRect(x,y0,CW,CH+r.steps.length*RW+12,12);c.fill();
+    c.fillStyle=col;c.fillRect(x,y0+CH-3,CW,3);
+    c.font=`600 17px ${FD}`;c.fillText(`Combo ${r.rank+1}`,x+14,y0+26);
+    c.fillStyle='#5d5875';c.font=`500 13px ${FB}`;c.fillText(`${r.pa} PA · ${r.steps.length} hechizos · generación ${r.gen}`,x+14,y0+46);
+    c.textAlign='right';c.fillStyle='#8f5300';c.font=`600 22px ${FD}`;c.fillText(f1(r.tot),x+CW-14,y0+32);c.fillStyle='#5d5875';c.font=`500 12px ${FB}`;c.fillText('daño total',x+CW-14,y0+48);c.textAlign='left';
+    r.steps.forEach((s,k2)=>{
+      const y=y0+CH+k2*RW+4,o=s.o;
+      c.fillStyle='#ece9fb';c.beginPath();c.arc(x+26,y+RW/2,12,0,7);c.fill();c.fillStyle='#4936b8';c.font=`600 12px ${FD}`;c.textAlign='center';c.fillText(k2+1,x+26,y+RW/2+4);c.textAlign='left';
+      const src=o.wpn?`ii/t${o.s.it[2]}.webp`:`ic/${o.spr}.webp`,im=IM[src];
+      c.fillStyle='#dad7e4';c.beginPath();c.roundRect(x+46,y+7,32,32,7);c.fill();
+      if(im){const nc=o.wpn?16:8,cs=im.naturalWidth/nc,ix=o.wpn?o.s.it.ix:o.ix;c.save();c.beginPath();c.roundRect(x+46,y+7,32,32,7);c.clip();c.drawImage(im,(ix%nc)*cs,Math.floor(ix/nc)*cs,cs,cs,x+46,y+7,32,32);c.restore()}
+      c.fillStyle='#1d1933';c.font=`600 15px ${FB}`;let nm=o.s.n;while(c.measureText(nm).width>CW-230&&nm.length>4)nm=nm.slice(0,-2)+'…';c.fillText(nm,x+88,y+22);
+      const sb=`${m.turnos>1?'Turno '+(s.t+1)+' · ':''}${o.g.ap} PA${s.bo?' · +'+s.bo+' daño base':''}`;c.fillStyle='#5d5875';c.font=`500 12px ${FB}`;c.fillText(sb,x+88,y+38);const sw=c.measureText(sb).width;
+      if(os&&!os.has(o.s.id)){c.fillStyle='#4936b8';c.font=`600 12px ${FB}`;c.fillText('· solo en este',x+88+sw+6,y+38)}
+      c.textAlign='right';c.fillStyle='#1d1933';c.font=`700 15px ${FB}`;c.fillText(f1(s.e),x+CW-14,y+22);c.fillStyle='#5d5875';c.font=`500 12px ${FB}`;c.fillText('total '+f1(s.tot),x+CW-14,y+38);c.textAlign='left';
+      if(k2<r.steps.length-1){c.fillStyle='#dad7e4';c.fillRect(x+14,y+RW-1,CW-28,1)}
+    });
+  });
+  c.fillStyle='#5d5875';c.font=`500 12px ${FB}`;c.fillText('cayupi.github.io/DoCombo · daño esperado (media del jet y probabilidad de crítico)',PAD,Hh-14);
+  cv.toBlob(b=>{if(b){optDl(b,optName('png'));optMsg('Imagen descargada.')}else optMsg('No se pudo crear la imagen.')},'image/png');
 }
 
 // --- simulador de combate ---
@@ -1146,6 +1279,12 @@ $('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
 window.addEventListener('hashchange',route);
 $('obtn').addEventListener('click',optimize);
 $('ostop').addEventListener('click',()=>{if(RUN)RUN.halt()});
+$('otb').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b||!OPT)return;const r=+b.dataset.r;if(OPT.cmp===r)OPT.cmp=OPT.sel;OPT.sel=r;renderOpt(true)});
+$('otb').addEventListener('keydown',e=>{const b=e.target.closest('[data-r]');if(!b||!OPT||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const n=OPT.top.length,r=+b.dataset.r,t=e.key==='Home'?0:e.key==='End'?n-1:(r+(e.key==='ArrowRight'?1:-1)+n)%n;OPT.sel=t;if(OPT.cmp===t)OPT.cmp=-1;renderOpt(true);$('otb').querySelector(`[data-r="${t}"]`).focus()});
+$('ocmp').addEventListener('change',e=>{if(!OPT)return;OPT.cmp=+e.target.value;renderOpt(true)});
+$('oexT').addEventListener('click',optCopy);
+$('oexJ').addEventListener('click',optJSON);
+$('oexP').addEventListener('click',optPNG);
 $('cbd').addEventListener('click',e=>{const p=e.target.closest('[data-x]');if(p&&CB)cClick(+p.dataset.x,+p.dataset.y)});
 $('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&CB)cPick(+b.dataset.i)});
 $('cend').addEventListener('click',cEnd);
