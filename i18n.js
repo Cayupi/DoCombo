@@ -440,6 +440,16 @@ Tablero de combate|Combat board|Plateau de combat
 Pasar tu turno|End your turn|Passer ton tour
 Pasar tu turno (barra espaciadora)|End your turn (space bar)|Passer ton tour (barre d'espace)
 Orden de turnos|Turn order|Ordre des tours
+Placaje de los muñecos|Dummies' lock|Tacle des mannequins
+Guardar repetición|Save replay|Enregistrer la rediffusion
+Cargar repetición|Load replay|Charger une rediffusion
+Descargar la semilla y las acciones de este combate|Download this fight's seed and actions|Télécharger la graine et les actions de ce combat
+Repetición cargada:|Replay loaded:|Rediffusion chargée :
+acciones|actions|actions
+Ese archivo no es una repetición de DoCombo.|That file isn't a DoCombo replay.|Ce fichier n'est pas une rediffusion DoCombo.
+Placaje: pierdes|Lock: you lose|Tacle : tu perds
+crítico|critical|critique
+Daño esperado|Expected damage|Dégâts attendus
 Puntos de acción|Action points|Points d'action
 Puntos de movimiento|Movement points|Points de mouvement
 Puntos de vida|Health points|Points de vie
