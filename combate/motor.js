@@ -200,8 +200,15 @@
       if (ux && uy && (!G.walk(x + ux, y) || !libre(x + ux, y)) && (!G.walk(x, y + uy) || !libre(x, y + uy))) break;
       x = a; y = b;
     }
-    return { x, y, moved: k, rest: away ? n - k : 0 };
+    const rest = away ? n - k : 0;
+    return { x, y, moved: k, rest, bx: rest ? x + ux : null, by: rest ? y + uy : null };
+  }
+  // daño de empuje (supuesto S3): ⌊(nivel/2 + 32 + daño_empuje − res_empuje) × casillas_que_faltaban / 4⌋.
+  // Lo recibe entero el empujado; la primera criatura contra la que choca recibe la mitad (supuesto S15).
+  function pushDamage(lvl, pd, pr, rest) {
+    const d = Math.max(0, Math.floor((lvl / 2 + 32 + (pd || 0) - (pr || 0)) * rest / 4));
+    return { main: d, hit: Math.floor(d / 2) };
   }
 
-  return { T, NCELL, key, cellId, pos, dist, grid, fromRows, fromCellIds, reach, path, lineCells, los, rangeOf, why, rangeCells, zone, push };
+  return { T, NCELL, key, cellId, pos, dist, grid, fromRows, fromCellIds, reach, path, lineCells, los, rangeOf, why, rangeCells, zone, push, pushDamage };
 });

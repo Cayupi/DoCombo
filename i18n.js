@@ -459,6 +459,10 @@ atrae al muñeco|pulls dummy|attire le mannequin
 casillas|cells|cases
 casilla|cell|case
 empuje contra obstáculo:|collision damage:|dommages de poussée :
+choque contra el muñeco|collision with dummy|collision avec le mannequin
+choque contra un obstáculo:|collision with an obstacle:|collision avec un obstacle :
+robo de vida:|life steal:|vol de vie :
+(hasta el máximo)|(up to the maximum)|(jusqu'au maximum)
 empuje|pushback|poussée
 te teletransportas|you teleport|tu te téléportes
 derrotado|defeated|vaincu

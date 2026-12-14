@@ -206,12 +206,13 @@ pre,.scroll{overflow-x:auto}
 .cell.mv{fill:light-dark(#a6d6b6,#285a45)}
 .cell.rg{fill:light-dark(#9fc2f2,#24467e)}
 .cell.rg.ok{fill:light-dark(#5b8fe0,#3a6cc4)}
+.prv{pointer-events:none}.prv rect{fill:#1f1a3dE6;stroke:#ef7d32;stroke-width:1.5}.prv text{font:700 13px var(--fb,system-ui);fill:#fff;font-variant-numeric:tabular-nums}
 .cell.rgx{fill:light-dark(#c9c6d3,#3b3851)}
 .cell.mv.pth{fill:light-dark(#4fb375,#3f9a62)}
 .pc{font:700 13px var(--fb,system-ui);fill:#fff;paint-order:stroke;stroke:#1d5a37;stroke-width:3px;pointer-events:none}
 .cell:hover{stroke:var(--sup);stroke-width:2.5}
 .cell.pl{fill:light-dark(#dcd6f6,#3a3270)}.cell.pk{fill:var(--acc)}
-.cell.zn{fill:light-dark(#ef7d32,#d4682a);stroke:light-dark(#c2401e,#ff9a5a);stroke-width:2}
+.cell.zn,.cell.rg.ok.zn{fill:light-dark(#ef7d32,#d4682a);stroke:light-dark(#c2401e,#ff9a5a);stroke-width:2}
 .obt{fill:light-dark(#8b86a3,#5a5486)}.obl{fill:light-dark(#6b6687,#433e6b)}.obr{fill:light-dark(#57526f,#35305a)}
 .tok.dead{opacity:.35}
 .pond{fill:light-dark(#8cc3d6,#24506a);stroke:light-dark(#5e9db4,#356f8c);stroke-width:1}
@@ -342,9 +343,9 @@ pre,.scroll{overflow-x:auto}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=5"></script>
+<script src="i18n.js?v=6"></script>
 <script src="mapas.js?v=1"></script>
-<script src="combate/motor.js?v=2"></script>
+<script src="combate/motor.js?v=3"></script>
 </head>
 <body>
 <header><div class="in">
@@ -1002,6 +1003,16 @@ function rollHit(eid,lo,hi,a,d,crit,melee,g,bo,zd){
   else{el=DMG[eid]??STEAL[eid]??PHP[eid]??0;x=hit(r,el,a,d,crit,melee,g.zs,g.zm,zd,pBase(eid,a,d),g.wpn)}
   return[el,x];
 }
+// daño previsto sin crítico: [mínimo, máximo] por muñeco dentro de las zonas del hechizo lanzado en (x,y)
+function cPrev(o,x,y){
+  const g=o.g,bo=cBoost(o.s.id),out=new Map();
+  for(const e of g.e){const [eid,lo,hi,,,mask,zs='P1',delay=0]=e;if(delay||!isDmg(eid))continue;const m=mask.split(',');if(!m.includes('A'))continue;
+    for(const [cx,cy,dz] of zone(zs,x,y)){const f=CB.foes.find(q=>q.hp>0&&q.x===cx&&q.y===cy);if(!f||!condOk(m,new Set(f.st.keys())))continue;
+      const melee=md(CB.me,f)<=1,{a,d}=cStats(melee);d.eh=f.eh||0;
+      const one=r0=>{const r=r0+(eid in PHP?0:bo);if(eid===BEST){let b=0;for(let el=0;el<5;el++)b=Math.max(b,hit(r,el,a,d,false,melee,g.zs,g.zm,dz,false,g.wpn));return b}const el=DMG[eid]??STEAL[eid]??PHP[eid]??0;return hit(r,el,a,d,false,melee,g.zs,g.zm,dz,pBase(eid,a,d),g.wpn)};
+      const p=out.get(f)||[0,0];p[0]+=one(lo);p[1]+=one(Math.max(lo,hi||lo));out.set(f,p)}}
+  return out;
+}
 let FQ=[];
 function cFloat(p,txt,col,dy){const [X,Y]=iso(p.x,p.y);FQ.push(`<text x="${X}" y="${Y-82-(dy||0)}" text-anchor="middle" class="fl" fill="${col}">${esc(txt)}</text>`)}
 function cFx(cells,col,crit){
@@ -1054,7 +1065,7 @@ function cInvTurn(q){
       for(const e of ef){const [eid,lo,hi,,,mask,,delay]=e;if(delay||!isDmg(eid)||!mask.split(',').includes('A'))continue;const d=cStats(true).d;d.eh=tg.eh||0;const [el,dm]=rollHit(eid,lo,hi,q.sa,d,crit,md(q,tg)<=1,g,0,0);cDamage(tg,dm,'inv');tot+=dm;cFloat(tg,'-'+f1(dm),ELC[el],28)}}}
   return tot?` · ${esc(q.n)}: <b>-${f1(tot)}</b> al muñeco ${tg.i}`:'';
 }
-function cPush(f,ox,oy,n,away){const r=DCM.push(MAP.G,f,ox,oy,n,away,libre);f.x=r.x;f.y=r.y;return r.rest}
+function cPush(f,ox,oy,n,away){const r=DCM.push(MAP.G,f,ox,oy,n,away,libre);f.x=r.x;f.y=r.y;return r}
 function cCast(o,x,y){
   const g=o.g,sid=o.s.id;if(cWhy(o))return;
   if(!o.self&&!canTarget(o,x,y)){$('chint').textContent='No puedes lanzarlo ahí (alcance, línea o visión).';return}
@@ -1062,7 +1073,7 @@ function cCast(o,x,y){
   if(main){const k=sid+'|'+main.i;if(g.mptg&&(CB.usedT[k]||0)>=g.mptg){$('chint').textContent='Ya no puedes lanzarlo más sobre este muñeco este turno.';return}CB.usedT[k]=(CB.usedT[k]||0)+1}
   const {a}=cStats(true),p=Math.min(100,Math.max(0,g.cc+(g.cc>0?a.cc:0)))/100,crit=Math.random()<p,ef=crit&&g.c.length?g.c:g.e,bo=cBoost(sid);
   CB.pa-=g.ap;CB.used[sid]=(CB.used[sid]||0)+1;if(g.int>0)CB.cd[sid]=g.int;if(CB.pairOf[sid])CB.lock.add(CB.pairOf[sid]);
-  const per=new Map(),st0=new Map(CB.foes.map(f=>[f,new Set(f.st.keys())])),moves=[],notes=[];let amb=false,tp=null,actG=false,rf0=CB.rf;
+  const per=new Map(),st0=new Map(CB.foes.map(f=>[f,new Set(f.st.keys())])),moves=[],notes=[];let amb=false,tp=null,actG=false,rf0=CB.rf,heal=0;
   for(const e of ef){
     const [eid,lo,hi,val,dur,mask,zs='P1',delay=0]=e;if(delay)continue;const m=mask.split(',');
     if(eid===4&&!occ(x,y)){tp={x,y};continue}
@@ -1079,7 +1090,7 @@ function cCast(o,x,y){
     for(const f of CB.foes){
       if(f.hp<=0||!m.includes('A')||!condOk(m,st0.get(f)))continue;
       const c=cells.find(([cx,cy])=>cx===f.x&&cy===f.y);if(!c)continue;
-      if(isDmg(eid)){const melee=md(CB.me,f)<=1,{a:a2,d:d2}=cStats(melee);d2.eh=f.eh||0;const [el,dm]=rollHit(eid,lo,hi,a2,d2,crit,melee,g,bo,c[2]);cDamage(f,dm);(per.get(f)||per.set(f,[]).get(f)).push([el,dm])}
+      if(isDmg(eid)){const melee=md(CB.me,f)<=1,{a:a2,d:d2}=cStats(melee);d2.eh=f.eh||0;const [el,dm]=rollHit(eid,lo,hi,a2,d2,crit,melee,g,bo,c[2]);cDamage(f,dm);(per.get(f)||per.set(f,[]).get(f)).push([el,dm]);if(eid in STEAL)heal+=Math.floor(dm/2)}
       else if(eid===950)f.st.set(val,dur||1);
       else if(eid===951)f.st.delete(val);
       else if(eid===5||eid===6)moves.push([f,eid,lo,c[2]?[x,y]:[CB.me.x,CB.me.y]]);
@@ -1091,9 +1102,12 @@ function cCast(o,x,y){
   for(const [f,ps] of per){const t=ps.reduce((s,q)=>s+q[1],0);ps.forEach(([el,dm],i)=>cFloat(f,'-'+f1(dm)+(crit?'!':''),ELC[el],i*22));
     msg+=` · muñeco ${f.i}: <b>-${f1(t)}</b> (${ps.map(([el,dm])=>f1(dm)+' '+EL[el].n.toLowerCase()).join(' + ')})`}
   for(const [f,eid,n,[ox,oy]] of moves){
-    const bx=f.x,by=f.y,rest=cPush(f,ox,oy,n,eid===5),mv=Math.abs(f.x-bx)+Math.abs(f.y-by);if(mv)msg+=` · ${eid===5?'empuja':'atrae'} al muñeco ${f.i} ${mv} casilla${mv>1?'s':''}`;
-    if(rest>0){setTimeout(()=>snd('push'),220);const dm=Math.max(0,Math.floor((v('lvl')/2+32+(CB.a0.pd+cStats(true).a.pd-CB.a0.pd)-CB.pr)*rest/4));cDamage(f,dm);cFloat(f,'-'+f1(dm)+' empuje','#e9d36b',0);msg+=` · empuje contra obstáculo: <b>-${f1(dm)}</b>`}
+    const r=cPush(f,ox,oy,n,eid===5),mv=r.moved;if(mv)msg+=` · ${eid===5?'empuja':'atrae'} al muñeco ${f.i} ${mv} casilla${mv>1?'s':''}`;
+    if(r.rest>0){setTimeout(()=>snd('push'),220);const pd=DCM.pushDamage(v('lvl'),cStats(true).a.pd,CB.pr,r.rest),hit2=CB.foes.find(q=>q!==f&&q.hp>0&&q.x===r.bx&&q.y===r.by);
+      cDamage(f,pd.main);cFloat(f,'-'+f1(pd.main)+' empuje','#e9d36b',0);msg+=` · choque ${hit2?'contra el muñeco '+hit2.i:'contra un obstáculo'}: <b>-${f1(pd.main)}</b>`;
+      if(hit2&&pd.hit>0){cDamage(hit2,pd.hit);cFloat(hit2,'-'+f1(pd.hit)+' empuje','#e9d36b',0);msg+=` y <b>-${f1(pd.hit)}</b> al muñeco ${hit2.i}`}}
   }
+  if(heal>0){const w=CB.act,mx=w?w.sa.hp:CB.a0.hp,h0=w?w.hp:CB.hp,h1=Math.min(mx,h0+heal);if(w)w.hp=h1;else CB.hp=h1;cFloat(CB.me,'+'+f1(heal),'#3fbf6a');msg+=` · robo de vida: <b>+${f1(heal)}</b> PV${h1-h0<heal?' (hasta el máximo)':''}`}
   if(tp){CB.me=tp;msg+=' · te teletransportas'}
   if(notes.length)msg+=' · '+notes.join(' · ');
   if(actG)for(const mk of CB.marks)if(mk.k==='glifo')for(const f of CB.foes)if(f.hp>0&&mk.cells.some(([cx,cy])=>cx===f.x&&cy===f.y))msg+=cTrig(mk,f);
@@ -1170,7 +1184,8 @@ async function cEnd(){
 function cDraw(){
   if(!CB)return;if(CB.act){CB.act.x=CB.me.x;CB.act.y=CB.me.y}const sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
   let zc=new Set();
-  if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(canTarget(sel,hx,hy)){const z=sel.g.e.find(e=>isDmg(e[0])||e[0]===5||e[0]===950||e[0] in MARK);zc=new Set(zone(z?z[6]||'P1':'P1',hx,hy).map(([x,y])=>x+','+y))}}
+  let PV=null;
+  if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(canTarget(sel,hx,hy)){const zs=sel.g.e.filter(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6||e[0]===950||e[0] in MARK)).map(e=>e[6]||'P1');for(const z of zs.length?[...new Set(zs)]:['P1'])for(const [x,y] of zone(z,hx,hy))zc.add(x+','+y);PV=cPrev(sel,hx,hy)}}
   const RE=sel||cPlace?null:cReach();let ed='';
   // ruta prevista hasta la casilla bajo el cursor (verde intenso) y casillas de alcance: azul si se puede lanzar, gris si algo tapa
   let PT=new Map();if(RE&&cHover&&RE.has(cHover)){const [hx,hy]=cHover.split(',').map(Number);(DCM.path(MAP.G,CB.me,{x:hx,y:hy},libre,CB.pm)||[]).forEach((c,i)=>PT.set(c.x+','+c.y,i+1))}
@@ -1198,6 +1213,7 @@ function cDraw(){
       ?`<g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-4} L${X-9},${Y-30} Q${X},${Y-36} ${X+9},${Y-30} L${X+13},${Y-4} Z" fill="url(#gCape)" stroke="#1f1a3d" stroke-width="1.5"/><rect x="${X-7}" y="${Y-26}" width="14" height="18" rx="5" fill="#d9a441" stroke="#7a5313"/><circle cx="${X}" cy="${Y-40}" r="10" fill="#f2c9a0" stroke="#8a5a36"/><path d="M${X-11},${Y-41} Q${X},${Y-58} ${X+11},${Y-41} Q${X+4},${Y-47} ${X-11},${Y-41} Z" fill="url(#gCape)"/><circle cx="${X-3.5}" cy="${Y-40}" r="1.6" fill="#222"/><circle cx="${X+3.5}" cy="${Y-40}" r="1.6" fill="#222"/><path d="M${X+12},${Y-28} L${X+24},${Y-50}" stroke="#cfd6dd" stroke-width="3" stroke-linecap="round"/></g>`
       :`<g class="sway" style="transform-origin:${X}px ${Y}px"><rect x="${X-2}" y="${Y-12}" width="4" height="12" fill="#6b4a2a"/><path d="M${X-15},${Y-8} Q${X-20},${Y-36} ${X},${Y-48} Q${X+20},${Y-36} ${X+15},${Y-8} Q${X},${Y-2} ${X-15},${Y-8} Z" fill="url(#gSack)" stroke="#5c3b1b" stroke-width="2"/><path d="M${X-8},${Y-34} l5,5 m0,-5 l-5,5 M${X+3},${Y-34} l5,5 m0,-5 l-5,5" stroke="#3b2410" stroke-width="2"/><path d="M${X-6},${Y-20} q6,4 12,0" stroke="#3b2410" stroke-width="2" fill="none" stroke-dasharray="2 2"/><text x="${X}" y="${Y-52}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${t.i}</text></g><rect x="${X-22}" y="${Y-68}" width="44" height="6" rx="3" fill="#0007"/><rect x="${X-22}" y="${Y-68}" width="${(44*t.hp/t.hp0).toFixed(1)}" height="6" rx="3" fill="#e0442b"/>${t.eh>0?`<rect x="${(X+22-44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" y="${Y-68}" width="${(44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" height="6" fill="#6d6a78"><title>${f1(t.eh)} PdV erosionados</title></rect>`:''}${t.sh>0?`<rect x="${X-22}" y="${Y-75}" width="${(44*Math.min(1,t.sh/t.hp0)).toFixed(1)}" height="4" rx="2" fill="#7fb4ff"><title>Escudo: ${f1(t.sh)}</title></rect>`:''}${t.dmg?`<text x="${X}" y="${Y+22}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${f1(t.dmg)}</text>`:''}`)+'</g>'}
   const base=`<defs><linearGradient id="gCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6ae0"/><stop offset="1" stop-color="#3a2d92"/></linearGradient><linearGradient id="gSack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99560"/><stop offset="1" stop-color="#8a5c31"/></linearGradient></defs>`;
+  if(PV)for(const [f,[lo,hi]] of PV){const [X,Y]=iso(f.x,f.y);h+=`<g class="prv"><rect x="${X-46}" y="${Y-102}" width="92" height="22" rx="6"/><text x="${X}" y="${Y-86}" text-anchor="middle">${f1(lo)}${hi>lo?'–'+f1(hi):''}</text></g>`}
   $('cbd').innerHTML=base+h+FQ.join('');FQ=[];
   {const who=CB.act||null,hp=who?who.hp:CB.hp,mx=who?who.sa.hp:CB.a0.hp;$('cmed').style.setProperty('--hp',Math.max(0,Math.min(1,hp/Math.max(1,mx))).toFixed(3));$('cmed').classList.toggle('sh',!who&&cSh()>0);$('cmed').setAttribute('aria-label',`${f1(hp)} de ${f1(mx)} PV`)}
   const PP={m:'<svg viewBox="0 0 40 40"><path d="M8 38 L12 22 Q20 17 28 22 L32 38 Z" fill="#4936b8"/><circle cx="20" cy="17" r="8" fill="#f2c9a0"/><path d="M11.5 16 Q20 3 28.5 16 Q22 11 11.5 16 Z" fill="#4936b8"/></svg>',i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};
