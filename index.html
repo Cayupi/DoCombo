@@ -276,6 +276,8 @@ pre,.scroll{overflow-x:auto}
 .combo li{display:grid;grid-template-columns:2.2em 32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);counter-increment:c;font-size:15px;position:relative}
 .combo li::before{content:counter(c);font-family:var(--fd);font-weight:600;color:var(--sup);font-size:14px;width:1.9em;height:1.9em;display:grid;place-items:center;border-radius:50%;background:var(--supS)}
 .combo .ico{margin:0}
+.combo li.tn{display:flex;gap:10px;align-items:baseline;counter-increment:none;padding:12px 0 6px;border-bottom:2px solid var(--line);font-family:var(--fd)}
+.combo li.tn::before{content:none}
 .combo .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .prog{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:10px}.prog i{display:block;height:100%;background:var(--sup);width:0;transition:width .2s linear}
 .obar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
@@ -391,6 +393,7 @@ pre,.scroll{overflow-x:auto}
 <div class="top"><div><h2>Optimizador de combo</h2><div class="sub">Algoritmo genético: avanza solo generación tras generación y se detiene cuando deja de encontrar combos mejores.</div></div><div class="kpi" id="okpi"></div></div>
 <div class="g4">
 <div class="f"><label for="pa">PA disponibles</label><input id="pa" type="number" min="1" max="30" value="12"></div>
+<div class="f"><label for="otn">Turnos del combo</label><input id="otn" type="number" min="1" max="10" value="1"></div>
 <div class="f"><label for="opat">Parar tras (s) sin mejora</label><input id="opat" type="number" min="2" max="600" value="10"></div>
 <div class="f"><label for="opop">Población</label><input id="opop" type="number" min="20" max="1000" value="200"></div>
 <button class="btn pri" id="obtn">Buscar combo</button>
@@ -399,6 +402,7 @@ pre,.scroll{overflow-x:auto}
 <label class="chk"><input id="oV" type="checkbox" checked> Respetar variantes (una de cada par)</label>
 <label class="chk"><input id="oR" type="checkbox" checked> Solo hechizos al alcance</label>
 <label class="chk"><input id="oG" type="checkbox"> Incluir hechizos generales</label>
+<label class="chk"><input id="oI" type="checkbox"> Empezar en el turno 1 del combate (recarga inicial)</label>
 </div>
 <div class="obar"><span class="ost" id="ost"><i></i><span>Parado</span></span><button class="btn" id="ostop" hidden>Detener</button></div>
 <div class="ometa"><span>Generación <b id="ogn">0</b></span><span>Última mejora hace <b id="osn">0</b> gen. (<b id="oss">0 s</b>)</span><span>Tiempo <b id="otm">0 s</b></span></div>
@@ -408,6 +412,7 @@ pre,.scroll{overflow-x:auto}
 <ol id="ores" class="combo"></ol>
 <details><summary>Qué tiene en cuenta</summary>
 <p>Cada generación evalúa una población de combos, conserva los mejores y crea nuevos cruzándolos y mutándolos. No hay un número fijo de generaciones: la búsqueda continúa mientras siga mejorando y se detiene sola cuando pasa el tiempo indicado (y al menos 200 generaciones) sin encontrar un combo mejor. Cuando se estanca, sube la mutación para explorar combinaciones nuevas. Puedes pausarla, reanudarla o detenerla. Se respetan el coste en PA, los usos por turno y por objetivo, los hechizos con recarga (una vez por turno), las variantes y el alcance.</p>
+<p>Con varios turnos, el optimizador busca la secuencia completa: cada turno empieza con tus PA, los hechizos con recarga no vuelven a estar disponibles hasta que pasan sus turnos, la variante elegida se mantiene todo el combate y los estados que duran varios turnos siguen activos en los turnos siguientes. Si marcas «Empezar en el turno 1 del combate», también se cuenta la recarga inicial de cada hechizo.</p>
 <p>Los hechizos que lanzas durante el turno aplican sus estados a los hechizos siguientes: características, potencia, daños, % de daños finales, PA extra, bonus de daño del propio hechizo (por ejemplo, Acumulación) y bajadas de resistencia del objetivo. El daño es el esperado (media del jet y probabilidad de crítico).</p>
 <p>Supuestos: no se cuentan las penalizaciones de PA del turno siguiente, ni los efectos que dependen de otro estado, empujes o invocaciones. El arma se usa como mucho una vez por turno.</p>
 </details>
@@ -505,10 +510,10 @@ const si=c=>img(CI[c],E&&E.chars[c]);
 const LBL={str:'tx_strength',int:'tx_intelligence',cha:'tx_chance',agi:'tx_agility',pow:'puissance',dmg:'tx_damage',cdmg:'tx_criticalDamage',cc:'tx_crit',eN:'tx_res_neutral',eT:'tx_res_earth',eF:'tx_res_fire',eW:'tx_res_water',eA:'tx_res_air',hp:'tx_health',pS:'tx_spellDamage',pM:'tx_meleeDamage',pR:'tx_distanceDamage',pF:'dmgEnvoyes',pW:'tx_weaponDamage',rc:'tx_criticalReduction',rm:'tx_res_melee',mhp:'tx_health',bV:'tx_health',bW:'tx_carac_wisdom',bF:'tx_strength',bI:'tx_intelligence',bS:'tx_chance',bA:'tx_agility'};
 const DMG={100:0,97:1,99:2,96:3,98:4},STEAL={95:0,92:1,94:2,91:3,93:4},PHP={89:0,86:1,88:2,85:3,87:4},BEST=2822;
 let H=null,M=[],tab='C',mon=null,open=new Set();
-const ids=['pa','opat','opop','lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
+const ids=['pa','otn','opat','opop','lvl','str','int','cha','agi','pow','dmg','cdmg','cc','eN','eT','eF','eW','eA','hp','pS','pM','pR','pF','dist','zd','mhp','rc','rm'];
 
 // --- persistencia ---
-function save(){try{const o={};for(const i of [...ids,'clase'])o[i]=$(i).value;o.pj=$('pj').checked;o.st=[...ST];o.mon=mon&&mon.id;o.mg=$('mg').value;localStorage.setItem('cdofus',JSON.stringify(o))}catch(e){}}
+function save(){try{const o={};for(const i of [...ids,'clase'])o[i]=$(i).value;o.pj=$('pj').checked;o.oI=$('oI').checked;o.st=[...ST];o.mon=mon&&mon.id;o.mg=$('mg').value;localStorage.setItem('cdofus',JSON.stringify(o))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem('cdofus')||'null')}catch(e){return null}}
 
 // --- motor ---
@@ -615,22 +620,34 @@ function optCtx(){
     if(e0<=0&&!hasB(b))continue;
     C.push({...o,g,b,e0,lim:Math.min(g.mpt||99,g.mptg||99,g.int>0?1:99,o.s.wpn?1:99),txt:hasB(b)?bText(b,nm):''});
   }
-  return{C,a,d,melee,zd,ap:Math.max(1,v('pa')),pairOf,memo:new Map()};
+  return{C,a,d,melee,zd,ap:Math.max(1,v('pa')),T:Math.min(10,Math.max(1,v('otn')||1)),ic:$('oI').checked,pairOf,memo:new Map()};
 }
 function sim(gen,X,trace){
-  const a={...X.a,el:[...X.a.el]},d={...X.d,rp:[...X.d.rp],rf:[...X.d.rf]};
-  let ap=X.ap,tot=0,key='';const cnt=new Map(),lock=new Set(),boost=new Map(),steps=trace?[]:null;
-  for(const i of gen){
-    const o=X.C[i];if(o.g.ap>ap)continue;const n=cnt.get(i)||0;if(n>=o.lim)continue;const sid=o.s.id;if(lock.has(sid))continue;
-    const bo=boost.get(sid)||0,mk=i+'|'+key+'|'+bo;let e=X.memo.get(mk);
-    if(e===undefined){e=dmgG(o.g,a,d,X.melee,X.zd,bo);if(X.memo.size>300000)X.memo.clear();X.memo.set(mk,e)}
-    tot+=e;ap-=o.g.ap;cnt.set(i,n+1);if(X.pairOf[sid])lock.add(X.pairOf[sid]);
-    const b=o.b;if(b.self.length||b.foe.length){applyB(a,d,b,X.melee);key+=i+','}
-    if(b.ap)ap+=b.ap;for(const [sp,x] of b.boost)boost.set(sp,(boost.get(sp)||0)+x);
-    if(trace)steps.push({o,e,ap,tot,bo});
-    if(ap<=0)break;
+  // gen: X.T bloques de X.L genes (uno por turno). Recargas, variantes y estados con duración pasan de un turno al siguiente.
+  const L=X.L||gen.length,cd=new Map(),lock=new Set(),steps=trace?[]:null,turns=trace?[]:null;let act=[],tot=0,apLeft=0;
+  if(X.ic)X.C.forEach(o=>{if(o.g.ic>0)cd.set(o.s.id,o.g.ic)});
+  for(let t=0;t<X.T;t++){
+    const a={...X.a,el:[...X.a.el]},d={...X.d,rp:[...X.d.rp],rf:[...X.d.rf]},boost=new Map(),cnt=new Map();
+    let key=t?'':'0',ap=X.ap,tt=0,sp=0;
+    for(const f of act){const b=X.C[f.i].b;applyB(a,d,b,X.melee);for(const [sp,x] of b.boost)boost.set(sp,(boost.get(sp)||0)+x);key+=f.i+','}
+    key+='|';
+    for(let k=t*L,ke=k+L;k<ke&&k<gen.length;k++){
+      const i=gen[k],o=X.C[i];if(o.g.ap>ap)continue;const n=cnt.get(i)||0;if(n>=o.lim)continue;const sid=o.s.id;if(lock.has(sid)||cd.get(sid)>0)continue;
+      const bo=boost.get(sid)||0,mk=i+'|'+key+'|'+bo;let e=X.memo.get(mk);
+      if(e===undefined){e=dmgG(o.g,a,d,X.melee,X.zd,bo);if(X.memo.size>300000)X.memo.clear();X.memo.set(mk,e)}
+      tot+=e;tt+=e;ap-=o.g.ap;sp+=o.g.ap;cnt.set(i,n+1);if(X.pairOf[sid])lock.add(X.pairOf[sid]);
+      if(o.g.int>0)cd.set(sid,o.g.int);
+      const b=o.b;if(b.self.length||b.foe.length||b.boost.length){applyB(a,d,b,X.melee);act.push({i,left:b.dur});key+=i+','}
+      if(b.ap)ap+=b.ap;for(const [sp,x] of b.boost)boost.set(sp,(boost.get(sp)||0)+x);
+      if(trace)steps.push({o,e,ap,tot,bo,t});
+      if(ap<=0)break;
+    }
+    if(trace)turns.push({dmg:tt,ap:sp});
+    apLeft=ap;
+    act=act.filter(f=>f.left<0||--f.left>0);
+    for(const [k,x] of cd)if(x>0)cd.set(k,x-1);
   }
-  return trace?{tot,steps,ap}:tot;
+  return trace?{tot,steps,ap:apLeft,turns}:tot;
 }
 let RUN=null;
 function oState(k,t){const e=$('ost');e.className='ost '+k;e.lastChild.textContent=t}
@@ -651,11 +668,12 @@ function optimize(){
   if(!X.C.length){$('oprog').textContent='No hay hechizos utilizables con estos ajustes.';$('ores').innerHTML='';$('okpi').innerHTML='';return}
   const N=X.C.length,rnd=k=>Math.floor(Math.random()*k),R=()=>rnd(N);
   const minAp=Math.min(...X.C.map(o=>o.g.ap)),extra=X.C.reduce((s,o)=>s+o.b.ap*o.lim,0);
-  const L=Math.min(48,Math.ceil((X.ap+extra)/minAp)+4);
+  const L1=Math.min(48,Math.ceil((X.ap+extra)/minAp)+4),T=X.T,L=L1*T;X.L=L1;
   const P=Math.min(1000,Math.max(20,v('opop')||200)),PAT=Math.min(600,Math.max(2,v('opat')||10))*1000,MING=200,GMAX=200000;
   const pad=g=>{g=g.slice(0,L);while(g.length<L)g.push(R());return g};
   const by=f=>[...X.C.keys()].sort((i,j)=>f(X.C[j])-f(X.C[i])).flatMap(i=>Array(Math.min(X.C[i].lim,L)).fill(i));
-  let pop=[pad(by(o=>o.e0/o.g.ap)),pad(by(o=>(hasB(o.b)?1e9:0)+o.e0/o.g.ap)),pad(by(o=>o.e0))];
+  const rep=g=>{g=g.slice(0,L1);while(g.length<L1)g.push(R());let r=[];for(let t=0;t<T;t++)r=r.concat(g);return r};
+  let pop=[rep(by(o=>o.e0/o.g.ap)),rep(by(o=>(hasB(o.b)?1e9:0)+o.e0/o.g.ap)),rep(by(o=>o.e0))];
   while(pop.length<P)pop.push(pad([]));
   let fit=pop.map(g=>sim(g,X)),gen=0,best=null,bf=-1,since=0,el=0,tImp=0,t0=0,prevBf=null;
   const cur=()=>el+(t0?performance.now()-t0:0);
@@ -696,9 +714,15 @@ function optimize(){
   step();
 }
 function showCombo(X,best){
-  const r=sim(best,X,true),used=X.ap-r.ap+r.steps.reduce((s,x)=>s+x.o.b.ap,0),hp=v('mhp');
-  $('okpi').innerHTML=`<div><b>${f1(r.tot)}</b><span>daño del combo</span></div><div><b>${r.steps.reduce((s,x)=>s+x.o.g.ap,0)} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(r.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
-  $('ores').innerHTML=r.steps.map(({o,e,tot,bo})=>`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}</span>${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`).join('');
+  const r=sim(best,X,true),hp=v('mhp'),T=X.T,pa=r.steps.reduce((s,x)=>s+x.o.g.ap,0);
+  $('okpi').innerHTML=`<div><b>${f1(r.tot)}</b><span>daño del combo${T>1?' en '+T+' turnos':''}</span></div>${T>1?`<div><b>${f1(r.tot/T)}</b><span>media por turno</span></div>`:''}<div><b>${pa} PA</b><span>usados</span></div>${hp>0?`<div><b>${Math.min(999,Math.round(r.tot/hp*100))}%</b><span>de la vida del objetivo</span></div>`:''}`;
+  let h='',lt=-1;
+  for(const {o,e,tot,bo,t} of r.steps){
+    if(T>1&&t!==lt){for(let u=lt+1;u<=t;u++)h+=`<li class="tn"><b>Turno ${u+1}</b><span class="sub">${f1(r.turns[u].dmg)} de daño · ${r.turns[u].ap} PA</span></li>`;lt=t}
+    h+=`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA${bo?' · +'+bo+' daño base acumulado':''}${o.g.int>0&&T>1?' · recarga '+o.g.int+' turno'+(o.g.int>1?'s':''):''}</span>${o.txt?`<br><span class="sub">Aplica: ${esc(o.txt)}${o.b.dur>1?' ('+o.b.dur+' turnos)':''}</span>`:''}</span><span class="n"><b>${f1(e)}</b><br><span class="sub">total ${f1(tot)}</span></span></li>`;
+  }
+  if(T>1)for(let u=lt+1;u<T;u++)h+=`<li class="tn"><b>Turno ${u+1}</b><span class="sub">sin hechizos útiles</span></li>`;
+  $('ores').innerHTML=h;
 }
 
 // --- simulador de combate ---
@@ -1148,7 +1172,7 @@ async function getJSON(u,lbl){
     $('clase').innerHTML=H.clases.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('');
     const baseSt=`${H.clases.length} clases · ${H.comunes.length} hechizos generales · ${M.length.toLocaleString('es')} monstruos`;$('st').textContent=baseSt;
     const s=load();
-    if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj;for(const x of s.st||[])ST.add(x)}
+    if(s){for(const i of ids)if(s[i]!=null&&$(i))$(i).value=s[i];if(s.clase)$('clase').value=s.clase;$('pj').checked=!!s.pj;$('oI').checked=!!s.oI;for(const x of s.st||[])ST.add(x)}
     else $('clase').value=8;
     const m=M.find(m=>m[0]===(s&&s.mon||36));
     if(m){setMon(m,s&&s.mon?+s.mg:4);if(s)for(const i of ['mhp','rc','rm'])if(s[i]!=null)$(i).value=s[i]}
