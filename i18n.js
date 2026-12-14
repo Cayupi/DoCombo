@@ -77,6 +77,7 @@ window.fetch = async function (u, opt) {
 const T = `
 DoCombo · Calculador de daño Dofus|DoCombo · Dofus damage calculator|DoCombo · Calculateur de dégâts Dofus
 Calcula el daño de cada hechizo contra un monstruo, busca el combo que más pega con tus PA y pruébalo en el tablero.|Work out each spell's damage against a monster, find the hardest-hitting combo for your AP and try it on the board.|Calcule les dégâts de chaque sort contre un monstre, trouve le combo qui frappe le plus fort avec tes PA et teste-le sur le plateau.
+Datos de DofusDB|Data from DofusDB|Données issues de DofusDB
 Secciones|Sections|Sections
 Daño|Damage|Dégâts
 Equipamiento|Equipment|Équipement
@@ -530,7 +531,7 @@ daño total|total damage|dégâts totaux
 daño base|base damage|dommages de base
 Estado|State|État
 cayupi.github.io/DoCombo · daño esperado (media del jet y probabilidad de crítico)|cayupi.github.io/DoCombo · expected damage (average roll and critical chance)|cayupi.github.io/DoCombo · dégâts espérés (moyenne du jet et probabilité de critique)
-DoCombo es una herramienta de la comunidad, no afiliada a Ankama. Dofus, sus nombres, iconos y datos de juego son propiedad de Ankama; se usan solo como referencia. Datos de|DoCombo is a community tool, not affiliated with Ankama. Dofus, its names, icons and game data are the property of Ankama; they are used for reference only. Data from|DoCombo est un outil communautaire, non affilié à Ankama. Dofus, ses noms, icônes et données de jeu sont la propriété d'Ankama ; ils sont utilisés uniquement à titre de référence. Données de
+DoCombo es una herramienta de la comunidad, no afiliada a Ankama. Dofus, sus nombres, iconos y datos de juego son propiedad de Ankama; se usan solo como referencia. Datos de|DoCombo is a community tool, not affiliated with Ankama. Dofus, its names, icons and game data are the property of Ankama; they are used for reference only. Data from|DoCombo est un outil communautaire, non affilié à Ankama. Dofus, ses noms, icônes et données de jeu sont la propriété d'Ankama ; ils sont utilisés uniquement à titre de référence. Données issues de
 `;
 const li = L === 'en' ? 1 : 2;
 const D = new Map();
