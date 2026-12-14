@@ -369,6 +369,12 @@ activado|triggered|déclenché
 el reenvío te quita|reflection costs you|le renvoi te retire
 al muñeco|to dummy|au mannequin
 Turno de los demás|Others' turn|Tour des autres
+Controlar las invocaciones|Control summons|Contrôler les invocations
+Controlas a|You control|Tu contrôles
+muévela y lanza sus hechizos. «Pasar tu turno» sigue con la siguiente.|move it and cast its spells. "End your turn" moves on to the next one.|déplace-la et lance ses sorts. « Passer ton tour » passe à la suivante.
+Turno de|Turn of|Tour de
+lanza|casts|lance
+le quita|costs it|lui retire
 Golpe con el arma equipada|Hit with the equipped weapon|Coup avec l'arme équipée
 zona|area|zone
 por casilla|per cell|par case

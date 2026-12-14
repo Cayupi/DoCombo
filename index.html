@@ -201,6 +201,7 @@ pre,.scroll{overflow-x:auto}
 .board svg{display:block;width:100%;height:auto;touch-action:manipulation}
 .cell{fill:light-dark(#e6dec9,#2c2848);stroke:light-dark(#cfc3a6,#3d3862);stroke-width:1;cursor:pointer}
 .cell.alt{fill:light-dark(#ddd3bb,#282443)}
+#csb button .ab{font:700 11px/1 var(--fb,system-ui);color:var(--ink);text-transform:uppercase}.tok.act ellipse{fill:#ffd35a88}
 .mk{pointer-events:none}.mk.gl{fill:light-dark(#7b5cff40,#9d86ff40);stroke:light-dark(#5a3fd6,#a996ff);stroke-width:1.5}.mk.tr{fill:light-dark(#e08a2b22,#e08a2b22);stroke:#d9771c;stroke-width:1.5;stroke-dasharray:5 3}
 .cell.mv{fill:light-dark(#a6d6b6,#285a45)}
 .cell.rg{fill:light-dark(#f8d3ad,#5a3418)}
@@ -502,6 +503,7 @@ pre,.scroll{overflow-x:auto}
 <div class="f"><label for="cn">Muñecos</label><input id="cn" type="number" min="1" max="4" value="1"></div>
 <input id="cpa" type="hidden" value="12"><input id="cpm" type="hidden" value="6"><input id="cpo" type="hidden" value="0"><input id="chp" type="hidden" value="100000">
 <label class="chk"><input id="cvar" type="checkbox" checked> Una variante de cada par</label>
+<label class="chk"><input id="cctl" type="checkbox" checked> Controlar las invocaciones</label>
 <button class="btn" id="cplace" aria-pressed="false">Colocar muñecos</button>
 </div>
 <div class="tl" id="ctl"></div>
@@ -927,7 +929,7 @@ function cSpells(){
     if(!act&&!hasB(b)&&!g.e.some(e=>e[0] in SHL||e[0]===1026))return null;
     const self=!act||(g.r[1]===0);return{...o,g,b,self}}).filter(Boolean);
 }
-const occ=(x,y)=>CB.obs.has(x+','+y)||CB.inv.some(q=>q.hp>0&&q.x===x&&q.y===y)||(CB.me.x===x&&CB.me.y===y)||CB.foes.some(f=>f.hp>0&&f.x===x&&f.y===y);
+const occ=(x,y)=>CB.obs.has(x+','+y)||(CB.heroPos&&CB.heroPos.x===x&&CB.heroPos.y===y)||CB.inv.some(q=>q.hp>0&&q.x===x&&q.y===y)||(CB.me.x===x&&CB.me.y===y)||CB.foes.some(f=>f.hp>0&&f.x===x&&f.y===y);
 function los(a,b){
   const dx=b.x-a.x,dy=b.y-a.y,n=Math.max(Math.abs(dx),Math.abs(dy))*6;if(n<=6)return true;
   for(let i=1;i<n;i++){const t=i/n,x=Math.floor(a.x+.5+dx*t+1e-4),y=Math.floor(a.y+.5+dy*t-1e-4);
@@ -980,7 +982,7 @@ function cInit(force){
   $('csub').textContent=`${c.n} nivel ${v('lvl')} contra ${tg==='m'&&mon?mon[1]+' (grado '+(+$('mg').value+1)+')':'muñecos sin resistencias'}${ST.size?' · '+ST.size+' estado'+(ST.size>1?'s':'')+' marcado'+(ST.size>1?'s':''):''}`;
   cLog('<span class="tn">Turno 1</span>');cDraw();
 }
-function cStats(melee){const a=cl(CB.a0),d=cl(CB.d0);for(const f of CB.buffs)applyB(a,d,f.b,melee);return{a,d}}
+function cStats(melee){const a=cl(CB.act?CB.act.sa:CB.a0),d=cl(CB.d0),a2=cl(a);for(const f of CB.buffs)applyB(CB.act?a2:a,d,f.b,melee);return{a,d}}
 function cBoost(sid){let x=0;for(const f of CB.buffs)for(const [sp,v2] of f.b.boost)if(sp===sid)x+=v2;return x}
 function cLim(o){return Math.min(o.g.mpt||99,o.g.int>0?1:99,o.wpn?1:99)}
 function cWhy(o){
@@ -1024,7 +1026,7 @@ function cDamage(f,x,why){
   if(!why&&CB.d0.ren>0){const back=Math.min(CB.d0.ren,Math.floor(x/2));if(back>0){CB.rf+=back;cHurt(back)}}
 }
 const cSh=()=>CB.shs.reduce((s2,q)=>s2+q.v,0);
-function cHurt(x){for(const q of CB.shs){const t=Math.min(q.v,x);q.v-=t;x-=t}CB.shs=CB.shs.filter(q=>q.v>0);CB.hp=Math.max(0,CB.hp-x)}
+function cHurt(x){if(CB.act){CB.act.hp=Math.max(0,CB.act.hp-x);return}for(const q of CB.shs){const t=Math.min(q.v,x);q.v-=t;x-=t}CB.shs=CB.shs.filter(q=>q.v>0);CB.hp=Math.max(0,CB.hp-x)}
 // activa el hechizo de un glifo o trampa: centrado en la marca, o solo sobre «only» (glifo al empezar o acabar su turno)
 function cTrig(mk,only){
   const g=mk.g;if(!g)return '';const {a}=cStats(false);let tot=0;
@@ -1071,7 +1073,7 @@ function cCast(o,x,y){
       if(!p0){notes.push('no hay casilla libre para invocar');continue}
       if(sa.slot&&CB.inv.filter(q=>q.hp>0&&q.sa.slot).length>=CB.maxInv){notes.push(`límite de invocaciones (${CB.maxInv})`);continue}
       CB.inv.push({x:p0.x,y:p0.y,sa,sl:invSpells(mo,v('lvl')),hp:sa.hp,n:mo.n});notes.push(`invocas a ${esc(mo.n)} (${f1(sa.hp)} PV)`);continue}
-    if(eid in SHL&&mask.split(',').some(t=>t==='a'||t==='c'||t==='C')){const {a:a3}=cStats(true),sv=Math.floor((lo+(hi||lo))/2*(eid===1020?a3.lvl:a3.hp)/100);if(sv>0){CB.shs.push({v:sv,left:Math.max(1,dur||1)});notes.push(`+${f1(sv)} de escudo`);cFloat(CB.me,'+'+f1(sv)+' escudo','#7fb4ff')}continue}
+    if(eid in SHL&&!CB.act&&mask.split(',').some(t=>t==='a'||t==='c'||t==='C')){const {a:a3}=cStats(true),sv=Math.floor((lo+(hi||lo))/2*(eid===1020?a3.lvl:a3.hp)/100);if(sv>0){CB.shs.push({v:sv,left:Math.max(1,dur||1)});notes.push(`+${f1(sv)} de escudo`);cFloat(CB.me,'+'+f1(sv)+' escudo','#7fb4ff')}continue}
     if(eid===1026){actG=true;continue}
     const cells=zone(zs,x,y);
     for(const f of CB.foes){
@@ -1083,7 +1085,7 @@ function cCast(o,x,y){
       else if(eid===5||eid===6)moves.push([f,eid,lo,c[2]?[x,y]:[CB.me.x,CB.me.y]]);
     }
   }
-  let msg=`Lanzas <b>${esc(o.s.n)}</b>${crit?' <span class="cr">¡Golpe crítico!</span>':''}`;
+  let msg=`${CB.act?esc(CB.act.n)+' lanza':'Lanzas'} <b>${esc(o.s.n)}</b>${crit?' <span class="cr">¡Golpe crítico!</span>':''}`;
   {const z=ef.find(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6)),el0=(()=>{for(const e of ef){if(e[0] in DMG)return DMG[e[0]];if(e[0] in STEAL)return STEAL[e[0]]}return null})();
    cFx(z?zone(z[6]||'P1',x,y):[],el0!=null?ELC[el0]:'#ffd35a',crit);snd(crit?'crit':z?'cast':'buff');if(per.size)setTimeout(()=>snd('hit'),140)}
   for(const [f,ps] of per){const t=ps.reduce((s,q)=>s+q[1],0);ps.forEach(([el,dm],i)=>cFloat(f,'-'+f1(dm)+(crit?'!':''),ELC[el],i*22));
@@ -1096,7 +1098,7 @@ function cCast(o,x,y){
   if(notes.length)msg+=' · '+notes.join(' · ');
   if(actG)for(const mk of CB.marks)if(mk.k==='glifo')for(const f of CB.foes)if(f.hp>0&&mk.cells.some(([cx,cy])=>cx===f.x&&cy===f.y))msg+=cTrig(mk,f);
   msg+=cTraps();
-  if(CB.rf>rf0){msg+=` · el reenvío te quita <b>${f1(CB.rf-rf0)}</b>`;cFloat(CB.me,'-'+f1(CB.rf-rf0),'#e0442b')}
+  if(CB.rf>rf0){msg+=` · el reenvío ${CB.act?'le':'te'} quita <b>${f1(CB.rf-rf0)}</b>`;cFloat(CB.me,'-'+f1(CB.rf-rf0),'#e0442b')}
   const b=o.b;
   if(hasB(b)&&!ST.has(sid)){
     if(b.self.length||b.foe.length||b.boost.length)CB.buffs.push({b,left:b.dur,n:o.s.n});
@@ -1122,9 +1124,20 @@ function cClick(x,y){
   CB.pm-=dd;CB.me={x,y};$('chint').textContent='';cDraw();
 }
 function cOver(x,y){if(!CB||CB.sel===null)return;const k=x+','+y;if(cHover===k)return;cHover=k;cDraw()}
+function cInvL(q){return q.sl.map(o=>{const g=o.g;if(!g.ap)return null;const act=g.e.some(e=>!e[7]&&(isDmg(e[0])||[4,5,6].includes(e[0])||e[0]===950||e[0] in MARK||SUMM.has(e[0])));return{s:o.s,g,b:buffsOf(g),sum:1,self:!act||g.r[1]===0}}).filter(Boolean)}
+function cCtrl(q){
+  if(!CB.act){CB.heroPos=CB.me;CB.heroL=CB.L}
+  CB.act=q;CB.me={x:q.x,y:q.y};CB.pa=q.sa.ap;CB.pm=q.sa.pm;CB.used={};CB.usedT={};CB.L=cInvL(q);CB.sel=null;cHover=null;
+  $('chint').textContent=`Controlas a ${q.n}: muévela y lanza sus hechizos. «Pasar tu turno» sigue con la siguiente.`;
+  cLog(`<span class="tn">Turno de ${esc(q.n)}</span>`);snd('turn');cDraw();
+}
 function cEnd(){
   if(!CB)return;
-  let em='';for(const q of CB.inv)if(q.hp>0)em+=cInvTurn(q);
+  if(CB.act){CB.act.x=CB.me.x;CB.act.y=CB.me.y}
+  const alive=CB.inv.filter(q=>q.hp>0),nx=CB.act?alive.indexOf(CB.act)+1:0;
+  if($('cctl').checked&&nx<alive.length){cCtrl(alive[nx]);return}
+  if(CB.act){CB.me=CB.heroPos;CB.L=CB.heroL;CB.heroPos=null;CB.act=null;$('chint').textContent=''}
+  let em='';if(!$('cctl').checked)for(const q of CB.inv)if(q.hp>0)em+=cInvTurn(q);
   for(const f of CB.foes){if(f.hp<=0)continue;for(const mk of CB.marks)if(mk.k==='glifo'&&mk.cells.some(([x,y])=>x===f.x&&y===f.y))em+=cTrig(mk,f)}
   for(const f of CB.foes)if(f.hp<=0&&!f.dead){f.dead=1;em+=` · <b>muñeco ${f.i} derrotado</b>`}
   if(em)cLog('Turno de los demás'+em);
@@ -1137,7 +1150,7 @@ function cEnd(){
   cLog(`<span class="tn">Turno ${CB.turn}</span>`);snd('turn');cDraw();
 }
 function cDraw(){
-  if(!CB)return;const sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
+  if(!CB)return;if(CB.act){CB.act.x=CB.me.x;CB.act.y=CB.me.y}const sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
   let zc=new Set();
   if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(canTarget(sel,hx,hy)){const z=sel.g.e.find(e=>isDmg(e[0])||e[0]===5||e[0]===950||e[0] in MARK);zc=new Set(zone(z?z[6]||'P1':'P1',hx,hy).map(([x,y])=>x+','+y))}}
   for(let x=0;x<CN;x++)for(let y=0;y<CN;y++){
@@ -1149,10 +1162,10 @@ function cDraw(){
     h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
   }
   for(const mk of CB.marks)for(const [x,y] of mk.cells){if(CB.obs.has(x+','+y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"/>`}
-  const toks=[...CB.foes.map(f=>({...f,t:'f'})),...CB.inv.filter(q=>q.hp>0).map(q=>({x:q.x,y:q.y,n:q.n,t:'i'})),{...CB.me,t:'m'},...OBST.map(([x,y])=>({x,y,t:'o'}))].sort((p,q)=>p.x+p.y-q.x-q.y);
+  const toks=[...CB.foes.map(f=>({...f,t:'f'})),...CB.inv.filter(q=>q.hp>0).map(q=>({x:q.x,y:q.y,n:q.n,t:'i',on:q===CB.act})),{...(CB.heroPos||CB.me),t:'m'},...OBST.map(([x,y])=>({x,y,t:'o'}))].sort((p,q)=>p.x+p.y-q.x-q.y);
   for(const t of toks){const [X,Y]=iso(t.x,t.y);
     if(t.t==='o'){h+=`<g class="tok"><polygon points="${X},${Y-TH/2-30} ${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X-TW/2},${Y-30}" class="obt"/><polygon points="${X-TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X-TW/2},${Y}" class="obl"/><polygon points="${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X+TW/2},${Y}" class="obr"/></g>`;continue}
-    if(t.t==='i'){h+=`<g class="tok"><title>${esc(t.n)}</title><ellipse cx="${X}" cy="${Y}" rx="15" ry="7" fill="#0005"/><g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-3} Q${X-14},${Y-30} ${X},${Y-32} Q${X+14},${Y-30} ${X+13},${Y-3} Q${X},${Y+2} ${X-13},${Y-3} Z" fill="#4fae8a" stroke="#1e5a44" stroke-width="1.5"/><circle cx="${X-4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X+4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X-4}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><circle cx="${X+5}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><path d="M${X-6},${Y-31} l-3,-7 M${X+6},${Y-31} l3,-7" stroke="#1e5a44" stroke-width="2" stroke-linecap="round"/></g></g>`;continue}
+    if(t.t==='i'){h+=`<g class="tok${t.on?' act':''}"><title>${esc(t.n)}</title><ellipse cx="${X}" cy="${Y}" rx="15" ry="7" fill="#0005"/><g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-3} Q${X-14},${Y-30} ${X},${Y-32} Q${X+14},${Y-30} ${X+13},${Y-3} Q${X},${Y+2} ${X-13},${Y-3} Z" fill="#4fae8a" stroke="#1e5a44" stroke-width="1.5"/><circle cx="${X-4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X+4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X-4}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><circle cx="${X+5}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><path d="M${X-6},${Y-31} l-3,-7 M${X+6},${Y-31} l3,-7" stroke="#1e5a44" stroke-width="2" stroke-linecap="round"/></g></g>`;continue}
     h+=`<g class="tok${t.t==='f'&&t.hp<=0?' dead':''}"><ellipse cx="${X}" cy="${Y}" rx="20" ry="9" fill="#0005"/>`+(t.t==='m'
       ?`<g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-4} L${X-9},${Y-30} Q${X},${Y-36} ${X+9},${Y-30} L${X+13},${Y-4} Z" fill="url(#gCape)" stroke="#1f1a3d" stroke-width="1.5"/><rect x="${X-7}" y="${Y-26}" width="14" height="18" rx="5" fill="#d9a441" stroke="#7a5313"/><circle cx="${X}" cy="${Y-40}" r="10" fill="#f2c9a0" stroke="#8a5a36"/><path d="M${X-11},${Y-41} Q${X},${Y-58} ${X+11},${Y-41} Q${X+4},${Y-47} ${X-11},${Y-41} Z" fill="url(#gCape)"/><circle cx="${X-3.5}" cy="${Y-40}" r="1.6" fill="#222"/><circle cx="${X+3.5}" cy="${Y-40}" r="1.6" fill="#222"/><path d="M${X+12},${Y-28} L${X+24},${Y-50}" stroke="#cfd6dd" stroke-width="3" stroke-linecap="round"/></g>`
       :`<g class="sway" style="transform-origin:${X}px ${Y}px"><rect x="${X-2}" y="${Y-12}" width="4" height="12" fill="#6b4a2a"/><path d="M${X-15},${Y-8} Q${X-20},${Y-36} ${X},${Y-48} Q${X+20},${Y-36} ${X+15},${Y-8} Q${X},${Y-2} ${X-15},${Y-8} Z" fill="url(#gSack)" stroke="#5c3b1b" stroke-width="2"/><path d="M${X-8},${Y-34} l5,5 m0,-5 l-5,5 M${X+3},${Y-34} l5,5 m0,-5 l-5,5" stroke="#3b2410" stroke-width="2"/><path d="M${X-6},${Y-20} q6,4 12,0" stroke="#3b2410" stroke-width="2" fill="none" stroke-dasharray="2 2"/><text x="${X}" y="${Y-52}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${t.i}</text></g><rect x="${X-22}" y="${Y-68}" width="44" height="6" rx="3" fill="#0007"/><rect x="${X-22}" y="${Y-68}" width="${(44*t.hp/t.hp0).toFixed(1)}" height="6" rx="3" fill="#e0442b"/>${t.eh>0?`<rect x="${(X+22-44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" y="${Y-68}" width="${(44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" height="6" fill="#6d6a78"><title>${f1(t.eh)} PdV erosionados</title></rect>`:''}${t.sh>0?`<rect x="${X-22}" y="${Y-75}" width="${(44*Math.min(1,t.sh/t.hp0)).toFixed(1)}" height="4" rx="2" fill="#7fb4ff"><title>Escudo: ${f1(t.sh)}</title></rect>`:''}${t.dmg?`<text x="${X}" y="${Y+22}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${f1(t.dmg)}</text>`:''}`)+'</g>'}
@@ -1160,11 +1173,11 @@ function cDraw(){
   const base=`<defs><linearGradient id="gCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6ae0"/><stop offset="1" stop-color="#3a2d92"/></linearGradient><linearGradient id="gSack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99560"/><stop offset="1" stop-color="#8a5c31"/></linearGradient></defs>`+
     `<polygon class="plR" points="${bx+TW/2},${by} ${cx2},${cy2+TH/2} ${cx2},${cy2+TH/2+18} ${bx+TW/2},${by+18}"/><polygon class="plL" points="${dx2-TW/2},${dy2} ${cx2},${cy2+TH/2} ${cx2},${cy2+TH/2+18} ${dx2-TW/2},${dy2+18}"/>`;
   $('cbd').innerHTML=base+h+FQ.join('');FQ=[];
-  $('ctl').innerHTML=`<span class="tn">Turno ${CB.turn}</span><span class="pt me">Tú</span>`+CB.foes.map(f=>`<span class="pt${f.hp<=0?' dead':''}">Muñeco ${f.i}<i style="width:${(100*f.hp/f.hp0).toFixed(1)}%"></i></span>`).join('');
+  $('ctl').innerHTML=`<span class="tn">Turno ${CB.turn}</span><span class="pt me">Tú</span>`+CB.inv.filter(q=>q.hp>0).map(q=>`<span class="pt${q===CB.act?' me':''}">${esc(q.n)}</span>`).join('')+CB.foes.map(f=>`<span class="pt${f.hp<=0?' dead':''}">Muñeco ${f.i}<i style="width:${(100*f.hp/f.hp0).toFixed(1)}%"></i></span>`).join('');
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
-  $('cpv').textContent=f1(CB.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=CB.pa;$('cpmN').textContent=CB.pm;
+  $('cpv').textContent=CB.act?f1(CB.act.hp):f1(CB.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=CB.pa;$('cpmN').textContent=CB.pm;
   $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=CB.cd[o.s.id];
-    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${cd>0?`<span class="cd">${cd}</span>`:''}</button>`}).join('');
+    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}</button>`}).join('');
   $('cbuf').innerHTML=CB.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+CB.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':'Glifo'}: ${esc(mk.sp.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+CB.inv.filter(q=>q.hp>0).map(q=>`<span>Invocación: ${esc(q.n)}</span>`).join('')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:'');
   const nT=CB.turns.length+(CB.dT>0?1:0);
   $('mT').textContent=f1(CB.dT);$('mC').textContent=f1(CB.tot);$('mA').textContent=f1(nT?CB.tot/nT:0);$('mB').textContent=f1(Math.max(CB.dT,...CB.turns,0));
@@ -1411,7 +1424,7 @@ async function getJSON(u,lbl){
 }
 (async()=>{
   try{
-    H=await getJSON('hechizos.json?v='+DV,'hechizos');
+    H=await getJSON('hechizos.json?v='+DV,'hechizos');H.comunes=H.comunes.filter(s=>s.id!==18646);
     M=await getJSON('monstruos.json?v='+DV,'monstruos');
     try{XD=await getJSON('extra.json?v='+DV,'glifos e invocaciones')}catch(e){console.error(e)}
     for(const m of M)m.k=m[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
