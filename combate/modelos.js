@@ -4,7 +4,7 @@
 //   modelos/fx/<gfx>_<dir>.webp + fx.json  (efectos sobre el objetivo, el lanzador o las marcas)
 // Direcciones de Dofus: 1 abajo-derecha, 3 abajo-izquierda (espejo de 1), 5 arriba-izquierda, 7 arriba-derecha (espejo de 5).
 // Uso: await DCO.load(cls,sexo); DCO.svg(key) pinta al luchador con los pies en (0,0);
-//      DCO.cast(key,sid,dir,{at:[X,Y],me:[X,Y]}) anima el hechizo y sus efectos; DCO.state(key,'walk'|'hit'|'die'|null).
+//      DCO.cast(key,sid,dir,{at:[X,Y],me:[X,Y]}) anima el hechizo y sus efectos; DCO.state(key,'walk'|'run'|'hit'|'die'|null).
 (function (root) {
   const HAS = new Set([1]);
   const base = 'modelos/';
@@ -35,7 +35,7 @@
   // estado continuo (walk) o de una vez (hit, die); null vuelve al stand
   function state(key, s) {
     const S = st(key); if (!S.pk) return 0;
-    if (s === 'walk') { S.loop = 'walk'; return 0 }
+    if (s === 'walk' || s === 'run') { S.loop = s; return 0 }
     if (!s) { S.loop = null; return 0 }
     const k = s + '_' + side(S.dir), A = S.pk.anims[k]; if (!A) return 0;
     S.a = k; S.t0 = performance.now(); S.hold = s === 'die'; pre(S.pk.dir + k + '.webp');
