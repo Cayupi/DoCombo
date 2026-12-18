@@ -18,7 +18,7 @@
     const fx = FX ? Promise.resolve(FX) : fetch(base + 'fx/fx.json').then(r => r.json()).then(j => (FX = j)).catch(() => (FX = {}));
     return Promise.all([fetch(base + id + '/anims.json').then(r => r.json()), fx]).then(([m]) => {
       m.dir = base + id + '/'; PK[id] = m;
-      for (const k of ['stand_1', 'stand_5']) pre(m.dir + k + '.webp');
+      for (const k of ['stand_1', 'stand_5', 'walk_1', 'walk_5', 'run_1', 'run_5', 'hit_1', 'hit_5']) pre(m.dir + k + '.webp');
       return m;
     }).catch(() => null);
   }
@@ -75,10 +75,10 @@
     const k = (S.loop && m.anims[S.loop + '_' + sd] ? S.loop : 'stand') + '_' + sd;
     return { k, once: false, t0: 0, A: m.anims[k] };
   }
-  const bgS = (url, A, K) => `${url} 0 0/${(A.c * A.w * K).toFixed(1)}px ${(Math.ceil(A.n / A.c) * A.h * K).toFixed(1)}px no-repeat`;
+  // sprite = <svg> anidado con viewBox sobre la hoja: Chrome no siempre repinta un <div> dentro de foreignObject
+  const rows = A => Math.ceil(A.n / A.c);
   function fo(attrs, cls, data, url, A, K, fl) {
-    const w = A.w * K, h = A.h * K, x = fl ? -(A.w - A.ox) * K : -A.ox * K, y = -A.oy * K;
-    return `<foreignObject ${attrs} x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" style="overflow:visible;pointer-events:none"><div xmlns="http://www.w3.org/1999/xhtml" class="${cls}" ${data} style="width:100%;height:100%;background:${bgS(`url(${url})`, A, K)};${fl ? 'transform:scaleX(-1);' : ''}"></div></foreignObject>`;
+    return `<g ${attrs}${fl ? ' transform="scale(-1,1)"' : ''}><svg class="${cls}" ${data} x="${(-A.ox * K).toFixed(1)}" y="${(-A.oy * K).toFixed(1)}" width="${(A.w * K).toFixed(1)}" height="${(A.h * K).toFixed(1)}" viewBox="0 0 ${A.w} ${A.h}" preserveAspectRatio="none" overflow="hidden" style="pointer-events:none"><image href="${url}" width="${A.c * A.w}" height="${rows(A) * A.h}"/></svg></g>`;
   }
   function svg(key) {
     const S = st(key), m = S.pk; if (!m) return '';
@@ -92,17 +92,22 @@
     return h;
   }
   function fxOne(L) { const A = FX.a[L.k]; return `<g class="dcofx" data-id="${L.id}" transform="translate(${L.x},${L.y})">${fo('', 'dcf', `data-id="${L.id}"`, base + 'fx/' + L.k + '.webp', A, FX.k, false)}</g>` }
-  function pos(el, A, K, f) { el.style.backgroundPosition = `${(-(f % A.c) * A.w * K).toFixed(1)}px ${(-Math.floor(f / A.c) * A.h * K).toFixed(1)}px` }
+  function pos(el, A, K, f) { el.setAttribute('viewBox', `${(f % A.c) * A.w} ${Math.floor(f / A.c) * A.h} ${A.w} ${A.h}`) }
   function tick(now) {
+    try { step(now) } catch (e) { if (typeof console !== 'undefined') console.warn('DCO', e) }
+    requestAnimationFrame(tick);
+  }
+  function step(now) {
     for (const el of document.querySelectorAll('.dco')) {
       const key = el.dataset.key, S = ST[key]; if (!S || !S.pk) continue;
-      const m = S.pk, c = cur(key), A = c.A, K = m.k, fl = flip(S.dir);
+      const m = S.pk, c = cur(key), A = c.A, K = m.k, fl = flip(S.dir); if (!A) continue;
       if (el.dataset.k !== c.k || el.dataset.fl !== String(fl)) {
         el.dataset.k = c.k; el.dataset.fl = String(fl);
-        const f = el.parentNode, w = A.w * K, h = A.h * K;
-        f.setAttribute('x', (fl ? -(A.w - A.ox) * K : -A.ox * K).toFixed(1)); f.setAttribute('y', (-A.oy * K).toFixed(1));
-        f.setAttribute('width', w.toFixed(1)); f.setAttribute('height', h.toFixed(1));
-        el.style.background = bgS(`url(${m.dir + c.k}.webp)`, A, K); el.style.transform = fl ? 'scaleX(-1)' : '';
+        el.setAttribute('x', (-A.ox * K).toFixed(1)); el.setAttribute('y', (-A.oy * K).toFixed(1));
+        el.setAttribute('width', (A.w * K).toFixed(1)); el.setAttribute('height', (A.h * K).toFixed(1));
+        const im = el.querySelector('image'); im.setAttribute('href', m.dir + c.k + '.webp');
+        im.setAttribute('width', A.c * A.w); im.setAttribute('height', rows(A) * A.h);
+        fl ? el.parentNode.setAttribute('transform', 'scale(-1,1)') : el.parentNode.removeAttribute('transform');
       }
       let fr = Math.floor((now - c.t0) * m.fps / 1000);
       fr = c.once ? Math.min(A.n - 1, Math.max(0, fr)) : ((fr % A.n) + A.n) % A.n;
@@ -123,7 +128,6 @@
         if (g) pos(g.querySelector('.dcf'), A, FX.k, Math.min(A.n - 1, Math.floor((now - L.t0) * FX.fps / 1000)));
       }
     }
-    requestAnimationFrame(tick);
   }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
   root.DCO = { load, bind, has, svg, fxSvg, cast, state, face, dirTo, HAS };
