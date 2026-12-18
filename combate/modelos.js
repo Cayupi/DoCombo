@@ -9,7 +9,8 @@
 // Uso: await DCO.load(cls,sexo); DCO.bind(key,cls,sexo); DCO.svg(key) deja un ancla en el tablero;
 //      tras pintar el tablero, DCO.after(svg); await DCO.cast(key,sid,dir,{at,me}); DCO.state(key,'walk'|'run'|'hit'|'die'|null).
 (function (root) {
-  const HAS = new Set([1]);
+  const HAS = new Set([1]); // clases con modelo
+  const MON = new Set([431]); // monstruos con modelo (huesos con malla propia): 431 Poutch Ingball
   const base = 'modelos/';
   const K = 0.44; // unidades del mundo -> unidades del tablero SVG
   const JC = {}, DATA = {}, PK = {}, ST = {}, LIVE = [], TX = {};
@@ -78,6 +79,19 @@
   }
   const animNow = (path, d) => { const [b, a] = path.split('/'); const A = DATA['a/' + b + '/' + a + '_' + d + '.json'], B = DATA['b/' + b + '.json']; return A && B && B.tk ? (A.B = B, A) : null };
 
+  // monstruo: c/m<hueso>.json {fps, an}; sus piezas están en el propio hueso (sin skins ni colores)
+  function loadMon(bone) {
+    const id = 'm' + bone;
+    if (!MON.has(+bone) || !glInit()) return Promise.resolve(null);
+    if (PK[id]) return Promise.resolve(PK[id]);
+    return (PK['p' + id] || (PK['p' + id] = (async () => {
+      const C = await getJ('c/' + id + '.json'); C.sp = C.sp || {};
+      const core = ['stand', 'walk', 'run', 'hit', 'die'].filter(k => C.an[k]);
+      await Promise.all(core.map(k => C.an[k]).flatMap(p => [1, 5].map(d => animOf(p, d))));
+      return (PK[id] = { C, idx: {}, colors: null, fps: C.fps || 25 });
+    })().catch(e => { console.warn('DCO', e); delete PK['p' + id]; return null })));
+  }
+  function bindMon(key, bone) { const s = st(key); s.pk = PK['m' + bone] || null; return !!s.pk }
   function load(cls, sex) {
     sex = sex === 'f' ? 'f' : 'm'; const id = cls + '/' + sex;
     if (!HAS.has(+cls) || !glInit()) return Promise.resolve(null);
@@ -166,7 +180,7 @@
     ctx.active = new Set(); for (const d of list) if (d[0] && d[0][0] === 's') ctx.active.add(EX[+d[0].slice(1)]);
     for (const [ref, x, M, tint] of list) {
       if (!ref || !M) continue; const t = tint || [1, 1, 1, 1];
-      if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm]; if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
+      if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm] || (B.parts[nm] && B); if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
       else { const nm = 'sprite_' + ref.slice(1); if (B.parts[nm]) part(ctx, B, nm, M, [1, 1, 1], t, 0, false) }
     }
   }
@@ -260,5 +274,5 @@
     requestAnimationFrame(tick);
   }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
-  root.DCO = { load, bind, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
+  root.DCO = { load, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
 })(typeof window !== 'undefined' ? window : globalThis);

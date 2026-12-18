@@ -441,7 +441,7 @@ Entrenamiento|Training|Entraînement
 Una variante de cada par|One variant of each pair|Une variante par paire
 Colocar muñecos|Place dummies|Placer les mannequins
 Listo|Done|Terminé
-Toca un muñeco para elegirlo y después una casilla libre para llevarlo allí. Pulsa «Listo» al terminar.|Tap a dummy to select it, then a free cell to move it there. Press "Done" when finished.|Touche un mannequin pour le choisir, puis une case libre pour l'y placer. Appuie sur « Terminé » à la fin.
+Toca un muñeco o a tu personaje para elegirlo y después una casilla libre para llevarlo allí (tu personaje solo va a las casillas de tu equipo, si el mapa las tiene). Pulsa «Listo» al terminar.|Tap a dummy or your character to select it, then a free cell to move it there (your character can only go to your team's cells, if the map has them). Press "Done" when finished.|Touche un mannequin ou ton personnage pour le choisir, puis une case libre pour l'y placer (ton personnage ne va que sur les cases de ton équipe, si la carte en a). Appuie sur « Terminé » à la fin.
 Tablero de combate|Combat board|Plateau de combat
 Pasar tu turno|End your turn|Passer ton tour
 Pasar tu turno (barra espaciadora)|End your turn (space bar)|Passer ton tour (barre d'espace)
