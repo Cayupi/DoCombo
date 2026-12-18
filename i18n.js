@@ -388,6 +388,8 @@ por casilla|per cell|par case
 Golpe con el arma equipada.|Hit with the equipped weapon.|Coup avec l'arme équipée.
 Catálogo|Catalogue|Catalogue
 Cerrar|Close|Fermer
+Elige tu clase|Choose your class|Choisis ta classe
+Cambiar de clase|Change class|Changer de classe
 Tipo de objeto|Item type|Type d'objet
 Buscar|Search|Chercher
 Buscar objeto o set…|Search item or set…|Chercher un objet ou une panoplie…

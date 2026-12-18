@@ -137,6 +137,14 @@ main[hidden]{display:none}
 .eqmid{grid-area:1/2/6/6;border:1px solid var(--line);border-radius:12px;padding:14px;background:radial-gradient(120% 90% at 50% 0%,var(--supS),transparent 70%),var(--raise);display:flex;flex-direction:column;gap:6px;overflow:auto}
 .who{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 10px;border-bottom:1px solid var(--line)}
 .who b{font-family:var(--fd);font-weight:600;font-size:22px}
+.clsb{border:0;background:none;padding:4px;border-radius:14px;cursor:pointer;line-height:0;transition:transform .15s}
+.clsb:hover{transform:scale(1.08)}.clsb:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+.cico{display:inline-block;width:64px;height:64px;background:url(ic/clases.webp) no-repeat;background-size:320px 256px;flex:none}
+dialog#cld{width:min(640px,96vw)}
+.clg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:16px}
+.clg button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.clg button:hover{border-color:var(--sup)}.clg button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;font-weight:600}
+.clg .cico{width:56px;height:56px;background-size:280px 224px}
 .who span{font-size:13px;color:var(--mute)}
 .eqmid .grp{margin:6px 0 0}
 .tot b{font-variant-numeric:tabular-nums}
@@ -559,6 +567,10 @@ pre,.scroll{overflow-x:auto}
 </main>
 
 
+<dialog id="cld" aria-labelledby="cldt">
+<div class="pkh"><div class="top" style="margin:0"><h2 id="cldt" style="margin:0">Elige tu clase</h2><button class="btn" id="cldx">Cerrar</button></div></div>
+<div class="clg" id="clg"></div>
+</dialog>
 <dialog id="pk" aria-labelledby="pkt">
 <div class="pkh">
 <div class="top" style="margin:0"><h2 id="pkt" style="margin:0">Catálogo</h2><button class="btn" id="pkx">Cerrar</button></div>
@@ -638,6 +650,10 @@ function shieldOf(g,a){let x=0;for(const e of g.e){if(e[7]||!(e[0] in SHL))conti
 // --- estados y optimizador ---
 const ST=new Set();let estCache=null;
 function gradeAt(s,lvl){const gs=s.grades.filter(g=>g.pl<=lvl);return gs[gs.length-1]}
+const CLS_IX=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21];
+function clsIc(id,sz=64){const i=CLS_IX.indexOf(+id);if(i<0)return 'display:none';return `background-position:${-(i%5)*sz}px ${-Math.floor(i/5)*sz}px`}
+function clsOpen(){const cur=$('clase').value;$('clg').innerHTML=H.clases.map(c=>`<button data-cls="${c.id}" aria-pressed="${c.id==cur}"><span class="cico" style="${clsIc(c.id,56)}"></span>${esc(c.n)}</button>`).join('');const d=$('cld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');($('clg').querySelector('[aria-pressed=true]')||$('clg').firstChild).focus()}
+function clsClose(){const d=$('cld');if(d.close)d.close();else d.removeAttribute('open')}
 function curClass(){return H.clases.find(c=>c.id==$('clase').value)||H.clases[0]}
 const fs=x=>(x>0?'+':'')+(Math.round(x*10)/10).toLocaleString('es');
 function bText(b,spNames){
@@ -1151,7 +1167,7 @@ function eqRender(){
   const SPOS={amu:[1,1],an1:[1,2],an2:[1,3],cin:[1,4],bot:[1,5],som:[6,1],cap:[6,2],arm:[6,3],esc:[6,4],mas:[6,5],d1:[1,6],d2:[2,6],d3:[3,6],d4:[4,6],d5:[5,6],d6:[6,6]},SSH={mas:'Montura',d1:'Prisma o dofus',d2:'Dofus',d3:'Dofus',d4:'Dofus',d5:'Dofus',d6:'Dofus'};
   const cl=curClass();
   $('slots').innerHTML=SLOTS.map(([k,n])=>{const it=EQ[k]&&IT.get(EQ[k]),[gx,gy]=SPOS[k],lb=it?`${n}: ${it[1]}, nivel ${it[3]}`:`${n}: vacío`;return `<button class="slot${it?' on':''}" data-k="${k}" style="grid-area:${gy}/${gx}" title="${esc(lb)}" aria-label="${esc(lb)}">${it?`<span class="ii" style="${itemBg(it,48)}"></span><span class="lv">${it[3]}</span>`:`<span class="t">${SSH[k]||n}</span>`}</button>`}).join('')+
-   `<div class="eqmid"><div class="who"><b>${esc(cl?cl.n:'')}</b><span>Nivel ${v('lvl')}</span></div><div class="grp">Bonus de set</div><div id="sets" class="sub"></div><p class="warn" id="ew"></p></div>`;
+   `<div class="eqmid"><div class="who">${cl?`<button class="clsb" id="clsb" title="Cambiar de clase" aria-label="Cambiar de clase"><span class="cico" style="${clsIc(cl.id)}"></span></button>`:''}<b>${esc(cl?cl.n:'')}</b><span>Nivel ${v('lvl')}</span></div><div class="grp">Bonus de set</div><div id="sets" class="sub"></div><p class="warn" id="ew"></p></div>`;
   const w=EQ.arm&&IT.get(EQ.arm),warn=[];
   if(w&&w[8]&&w[8][5]&&EQ.esc)warn.push('El arma es a dos manos: no se puede llevar escudo.');
   const lvl=v('lvl');for(const it of eqItems())if(it[3]>lvl)warn.push(`${it[1]} requiere nivel ${it[3]}.`);
@@ -1299,6 +1315,9 @@ $('pbCmp').addEventListener('click',()=>{PK.cmp=!PK.cmp;pkSave();pkChrome();cons
 $('pfil').addEventListener('input',e=>{const c=e.target.dataset.f;if(!c)return;const x=+e.target.value||0;if(x>0)PK.fil[c]=x;else delete PK.fil[c];if(x>0&&PK.sort==='lvd')PK.sort='st';pkSave();pkChrome();pkList()});
 $('pfil').addEventListener('click',e=>{if(e.target.id==='pfr'){PK.fil={};pkSave();pkFilUI();pkChrome();pkList()}});
 $('pkx').addEventListener('click',pkClose);
+$('slots').addEventListener('click',e=>{if(e.target.closest('#clsb'))clsOpen()});
+$('cldx').addEventListener('click',clsClose);
+$('cld').addEventListener('click',e=>{if(e.target===e.currentTarget){clsClose();return}const b=e.target.closest('[data-cls]');if(!b)return;const sel=$('clase');sel.value=b.dataset.cls;clsClose();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));eqRender();$('clsb')&&$('clsb').focus()});
 for(const id of ['pq','plv'])$(id).addEventListener('input',()=>{PK.lim=240;pkList()});
 $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
