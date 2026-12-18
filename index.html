@@ -358,6 +358,10 @@ body.arena-on{overflow:hidden}
 .arena .cell.rg{fill:#8db4ea}.arena .cell.rg.ok{fill:#4a80d8}.arena .cell.rgx{fill:#a8a49a}
 .arena .cell.sR{fill:#d2564a}.arena .cell.sB{fill:#4f7fd0}
 .arena .cell:hover{stroke:#fff}
+/* con decorado del mapa: casillas transparentes, solo se tiñen las marcadas */
+.cell.dc{fill-opacity:0;stroke:#fff;stroke-opacity:.16}.cell.dc:hover{stroke-opacity:.9}
+.cell.dc.mv,.cell.dc.rg,.cell.dc.rgx,.cell.dc.sR,.cell.dc.sB,.cell.dc.pl,.cell.dc.pk,.cell.dc.zn{fill-opacity:.6}.cell.dc.mv.pth,.cell.dc.rg.ok,.cell.dc.zn{fill-opacity:.78}
+image.dec{pointer-events:none}
 @media(max-width:900px){.adps{display:none}.achat{width:200px}.arena .hud{left:208px}}
 @media(max-width:640px){
   .arena .board{bottom:190px}.achat{left:4px;right:4px;width:auto;height:56px;bottom:134px}
@@ -609,7 +613,7 @@ body.arena-on{overflow:hidden}
 <div class="cbar">
 <div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
 <div class="f"><label for="csex">Sexo</label><select id="csex"><option value="m">Masculino</option><option value="f">Femenino</option></select></div>
-<div class="f"><label for="cmap">Mapa</label><select id="cmap"><option value="ent">Entrenamiento</option><option value="kano">Kanojedo</option></select></div>
+<div class="f"><label for="cmap">Mapa</label><select id="cmap"><option value="ent">Entrenamiento</option><option value="kano" selected>Kanojedo</option></select></div>
 <div class="f"><label for="cn">Muñecos</label><input id="cn" type="number" min="1" max="4" value="1"></div>
 <div class="f"><label for="cplq">Placaje de los muñecos</label><input id="cplq" type="number" min="0" max="999" value="0"></div>
 <input id="cpa" type="hidden" value="12"><input id="cpm" type="hidden" value="6"><input id="cpo" type="hidden" value="0"><input id="chp" type="hidden" value="100000">
@@ -979,7 +983,12 @@ function mapLoad(k){
   const st={R:new Set(),B:new Set()};m.g.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch===' ')return;const q=x+','+y;cells.add(q);if(ch==='#')obs.push([x,y]);else if(ch==='~')holes.add(q);else if(ch==='R'||ch==='B')st[ch].add(q)}));
   let d0=1e9,d1=-1e9,s0=1e9,s1=-1e9;for(const q of cells){const [x,y]=q.split(',').map(Number);d0=Math.min(d0,x-y);d1=Math.max(d1,x-y);s0=Math.min(s0,x+y);s1=Math.max(s1,x+y)}
   OX=450-(d0+d1)/2*TW/2;OY=40-s0*TH/2;VH=Math.max(470,Math.ceil(OY+s1*TH/2+TH+40));
-  MAP={k:m===all[k]?k:'ent',n:m.n,cells,obs,holes,st,eq:m.eq||'R',me:{x:m.me[0],y:m.me[1]},fo:m.fo,G:DCM.fromRows(m===all[k]?k:'ent',m)};
+  // decorado del mapa sacado del cliente (imagen a 1x en píxeles de Dofus: casilla de 86x43 -> TWxTH)
+  let dec=null,vb=`0 0 900 ${VH}`;const D=m.decor;
+  if(D){const s=TW/86,[x0,y0]=m.o,at=()=>[OX-(x0-y0)*TW/2+(D.px-43)*s,OY+TH/2-(x0+y0)*TH/2+(D.py-21.5)*s];let [rx,ry]=at();
+    if(ry<6){OY+=6-ry;[rx,ry]=at()}dec={src:D.src,x:rx,y:ry,w:D.w*s,h:D.h*s};VH=Math.max(VH,Math.ceil(ry+dec.h+6),Math.ceil(OY+s1*TH/2+TH+40));
+    const vx=Math.min(0,Math.floor(rx-6)),vw=Math.max(900,Math.ceil(rx+dec.w+6))-vx;vb=`${vx} 0 ${vw} ${VH}`}
+  MAP={k:m===all[k]?k:'ent',n:m.n,dec,vb,cells,obs,holes,st,eq:m.eq||'R',me:{x:m.me[0],y:m.me[1]},fo:m.fo,G:DCM.fromRows(m===all[k]?k:'ent',m)};
 }
 let CB=null,cFirst=true,cHover=null,cPlace=false,cPk=0,cFP=null,cHP=null;
 // casillas de colocación del equipo del personaje (vacío si el mapa no tiene): el personaje solo puede colocarse ahí
@@ -1017,7 +1026,7 @@ function cCfg(seed){
     sub:`${c.n} nivel ${v('lvl')} contra ${tg==='m'&&mon?mon[1]+' (grado '+(+$('mg').value+1)+')':'muñecos sin resistencias'}${ST.size?' · '+ST.size+' estado'+(ST.size>1?'s':'')+' marcado'+(ST.size>1?'s':''):''}`};
 }
 function cStart(cfg){
-  if(MAP.k!==cfg.mapa){mapLoad(cfg.mapa);$('cmap').value=MAP.k;$('cbd').setAttribute('viewBox',`0 0 900 ${VH}`)}
+  if(MAP.k!==cfg.mapa){mapLoad(cfg.mapa);$('cmap').value=MAP.k;$('cbd').setAttribute('viewBox',MAP.vb)}
   const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.S)}};
   $('csub').textContent=cfg.sub||'';$('ctit').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
   cHover=null;cDraw();
@@ -1028,7 +1037,7 @@ function cStart(cfg){
 function cInit(force){
   if(!H)return;
   const c=curClass(),key=c.id+'|'+v('lvl')+'|'+$('cmap').value;
-  if(!MAP||MAP.k!==$('cmap').value){if(MAP){cFP=null;cHP=null}mapLoad($('cmap').value);$('cbd').setAttribute('viewBox',`0 0 900 ${VH}`)}
+  if(!MAP||MAP.k!==$('cmap').value){if(MAP){cFP=null;cHP=null}mapLoad($('cmap').value);$('cbd').setAttribute('viewBox',MAP.vb)}
   {cFirst=false;$('cpa').value=Math.max(1,v('pa'))||12;const eq=$('ue').checked&&E?totals().t:null;$('cpm').value=eq?(eq[23]||6):6;$('cpo').value=eq?(eq[19]||0):0}
   if(CB&&!force&&CB.key===key){cDraw();return}
   cStart(cCfg(Math.random()*4294967296));CB.key=key;
@@ -1148,13 +1157,15 @@ function cDraw(){
   // ruta prevista hasta la casilla bajo el cursor (verde intenso) y casillas de alcance: azul si se puede lanzar, gris si algo tapa
   let PT=new Map(),PL=null;if(RE&&cHover&&RE.has(cHover)){let n=0;for(let q=RE.get(cHover);q.prev;q=q.prev)n++;PL=RE.get(cHover);let k=n;for(let q=PL;q.prev;q=q.prev)PT.set(q.x+','+q.y,k--)}
   const RC=sel?new Map(DCM.rangeCells(MAP.G,ME,sel.g,S.act?0:S.hero.po,ent,ent).map(c=>[c.x+','+c.y,c.ok&&!DCC.whyAt(E2,S,sel,c.x,c.y)])):null;
-  for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y);
+  if(MAP.dec)ed+=`<image class="dec" href="${MAP.dec.src}" x="${MAP.dec.x}" y="${MAP.dec.y}" width="${MAP.dec.w}" height="${MAP.dec.h}" preserveAspectRatio="none"/>`;
+  else for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y);
     if(!MAP.cells.has((x+1)+','+y))ed+=`<polygon class="plR" points="${X+TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X+TW/2},${Y+18}"/>`;
     if(!MAP.cells.has(x+','+(y+1)))ed+=`<polygon class="plL" points="${X-TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X-TW/2},${Y+18}"/>`}
   h+=ed;
   for(const k of MAP.cells){const [x,y]=k.split(',').map(Number);
-    const [X,Y]=iso(x,y),dd=md(ME,{x,y}),foe=S.foes.some(f=>f.hp>0&&f.x===x&&f.y===y),me=!dd;let c='cell'+((x+y)%2?' alt':'');
+    const [X,Y]=iso(x,y),dd=md(ME,{x,y}),foe=S.foes.some(f=>f.hp>0&&f.x===x&&f.y===y),me=!dd;let c='cell'+((x+y)%2?' alt':'')+(MAP.dec?' dc':'');
     if(MAP.G.type(x,y)===2)continue;
+    if(MAP.dec&&MAP.G.type(x,y)===3)continue;
     if(MAP.G.type(x,y)===3){h+=`<polygon class="pond" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;continue}
     if(!CB.played&&MAP.st.R.has(k))c+=' sR';else if(!CB.played&&MAP.st.B.has(k))c+=' sB';
     if(cPlace){const fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(cPk<0){if(me)c+=' pk';else if(!occ(x,y)&&(!myStart().size||myStart().has(k)))c+=' pl'}else if(fi===cPk)c+=' pk';else if(!occ(x,y))c+=' pl'}
@@ -1165,7 +1176,7 @@ function cDraw(){
   }
   for(const mk of S.marks)for(const [x,y] of mk.cells){if(!MAP.G.walk(x,y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"/>`}
   const at=o=>CB.disp&&CB.disp.id===o.id?{x:CB.disp.x,y:CB.disp.y}:{x:o.x,y:o.y};
-  const toks=[...S.foes.map(f=>({...f,...at(f),t:'f'})),...S.inv.filter(q=>q.hp>0).map(q=>({...at(q),n:q.n,t:'i',on:q.id===S.act||q.id===CB.cur})),{...at(S.hero),t:'m'},...MAP.obs.map(([x,y])=>({x,y,t:'o'}))].sort((p,q)=>p.x+p.y-q.x-q.y);
+  const toks=[...S.foes.map(f=>({...f,...at(f),t:'f'})),...S.inv.filter(q=>q.hp>0).map(q=>({...at(q),n:q.n,t:'i',on:q.id===S.act||q.id===CB.cur})),{...at(S.hero),t:'m'},...(MAP.dec?[]:MAP.obs.map(([x,y])=>({x,y,t:'o'})))].sort((p,q)=>p.x+p.y-q.x-q.y);
   h+=DCO.fxSvg(true);
   for(const t of toks){const [X,Y]=iso(t.x,t.y);
     if(t.t==='o'){h+=`<g class="tok"><polygon points="${X},${Y-TH/2-30} ${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X-TW/2},${Y-30}" class="obt"/><polygon points="${X-TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X-TW/2},${Y}" class="obl"/><polygon points="${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X+TW/2},${Y}" class="obr"/></g>`;continue}
