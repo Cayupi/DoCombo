@@ -22,7 +22,8 @@ function hit(roll,el,a,d,crit,melee,zs,zm,zd,pb,wpn){
   }
   let rp=d.rp[el];if(d.pj)rp=Math.min(rp,50);
   let x=Math.floor(Math.max(0,raw-d.rf[el]-(crit?d.rc:0))*(100-rp)/100);
-  if(pb==null)x=Math.floor(x*(100+(wpn?a.pW:a.pS))/100*(100+(melee?a.pM:a.pR))/100*(100+a.pF)/100);
+  // cada % se aplica y se redondea por separado (medido en DoPoutch: 432 ×1,15 → 496 ×1,2 → 595, no 596)
+  if(pb==null){x=Math.floor(x*(100+(wpn?a.pW:a.pS))/100);x=Math.floor(x*(100+(melee?a.pM:a.pR))/100);x=Math.floor(x*(100+a.pF)/100)}
   x=Math.floor(x*(100-d.rm)/100);
   if(zs&&zd)x=Math.floor(x*(100-zs*Math.min(zd,zm))/100);
   return Math.max(0,x);

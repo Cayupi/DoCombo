@@ -481,6 +481,7 @@ robo de vida:|life steal:|vol de vie :
 (hasta el máximo)|(up to the maximum)|(jusqu'au maximum)
 empuje|pushback|poussée
 te teletransportas|you teleport|tu te téléportes
+intercambias el sitio con el|you swap places with the|tu échanges ta place avec le
 derrotado|defeated|vaincu
 Toca una casilla azul.|Tap a blue cell.|Touche une case bleue.
 en línea|in line|en ligne

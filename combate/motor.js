@@ -180,6 +180,9 @@
       else ok = d <= p1 && d >= p2;
       if (ok) add(x, y, sh === 'G' ? Math.max(ax, ay) : d);
     }
+    // zona sin su centro (anillos, cruces que empiezan en 1…): la pérdida por distancia empieza en el primer anillo,
+    // así que una cible al contacto recibe el daño entero (comportamiento observado en DoPoutch, igual que en el juego)
+    if (G) { const th = zone(z, cx, cy, fx, fy, null), lo = th.length ? Math.min(...th.map(q => q[2])) : 0; if (lo > 0) for (const q of out) q[2] -= lo }
     return out;
   }
 

@@ -148,8 +148,9 @@
     S.shs = S.shs.filter(q => q.v > 0); S.hero.hp = Math.max(0, S.hero.hp - x);
   }
   // un golpe: devuelve [elemento, daño]
-  function roll(R, eid, lo, hi, a, d, crit, melee, g, bo, zd) {
-    const h = Math.max(lo, hi || lo), r = R.int(lo, h) + (eid in PHP ? 0 : bo);
+  // pre: tirada ya hecha (un efecto de zona tira una sola vez para todas sus cibles, como en el juego)
+  function roll(R, eid, lo, hi, a, d, crit, melee, g, bo, zd, pre) {
+    const h = Math.max(lo, hi || lo), r = (pre ?? R.int(lo, h)) + (eid in PHP ? 0 : bo);
     if (eid === BEST) { let el = 0, x = -1; for (let e = 0; e < 5; e++) { const t = hit(r, e, a, d, crit, melee, g.zs, g.zm, zd, false, g.wpn); if (t > x) { x = t; el = e } } return [el, x] }
     const el = DMG[eid] ?? STEAL[eid] ?? PHP[eid] ?? 0;
     return [el, hit(r, el, a, d, crit, melee, g.zs, g.zm, zd, pBase(eid, a, d), g.wpn)];
@@ -164,21 +165,32 @@
     const m = e[5].split(','), cells = inZone(c, e[6] || 'P1'), out = [];
     if (!m.includes('A')) return out;
     for (const f of c.S.foes) { if (f.hp <= 0 || !condOk(m, new Set(Object.keys(c.st0[f.id]).map(Number)))) continue; const z = cells.find(([x, y]) => x === f.x && y === f.y); if (z) out.push([f, z[2]]) }
-    return out;
+    return byOrder(c.from, out);
   }
+  // orden del juego en las zonas: primero la cible más cercana al lanzador y, a igual distancia, en el sentido de las agujas del reloj
+  const ang = (o, f) => { const a = Math.atan2(f.x - o.x, -(f.y - o.y)); return a < 0 ? a + 2 * Math.PI : a };
+  const byOrder = (o, L) => L.sort(([p], [q]) => md(o, p) - md(o, q) || ang(o, p) - ang(o, q));
   on([...Object.keys(DMG), ...Object.keys(STEAL), ...Object.keys(PHP), ...Object.keys(DCR.ERO), BEST].map(Number), (c, e) => {
-    const [eid, lo, hi] = e;
-    for (const [f, dz] of targets(c, e)) {
+    const [eid, lo, hi] = e, T = targets(c, e);
+    if (!T.length) return;
+    const r0 = c.R.int(lo, Math.max(lo, hi || lo)); // un solo jet para todas las cibles de la zona
+    for (const [f, dz] of T) {
       const melee = md(c.from, f) <= 1, { a, d } = stats(c.S, melee); d.eh = f.eh || 0;
-      const [el, dm] = roll(c.R, eid, lo, hi, a, d, c.crit, melee, c.g, c.bo, dz);
+      const [el, dm] = roll(c.R, eid, lo, hi, a, d, c.crit, melee, c.g, c.bo, dz, r0);
       damageFoe(c.S, f, dm, null, c.ev, el, c.crit); c.hitAny = true;
       if (eid in STEAL) c.heal += Math.floor(dm / 2);
     }
   });
   on([950], (c, e) => { for (const [f] of targets(c, e)) { f.st[e[3]] = e[4] || 1; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 1 }) } });
   on([951], (c, e) => { for (const [f] of targets(c, e)) { delete f.st[e[3]]; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 0 }) } });
-  on([5, 6], (c, e) => { for (const [f, dz] of targets(c, e)) c.moves.push([f, e[0], e[1], dz ? { x: c.x, y: c.y } : { x: c.from.x, y: c.from.y }]) });
-  on([4], c => { if (!ent(c.S)(c.x, c.y) && c.E.G.walk(c.x, c.y)) c.tp = { x: c.x, y: c.y } });
+  // empujes de zona: primero la cible más alejada (así las de delante no chocan con las de detrás); atracciones, la más cercana
+  on([5, 6], (c, e) => {
+    const L = targets(c, e).map(([f, dz]) => [f, e[0], e[1], dz ? { x: c.x, y: c.y } : { x: c.from.x, y: c.from.y }]);
+    L.sort((p, q) => (e[0] === 5 ? -1 : 1) * (md(p[0], p[3]) - md(q[0], q[3])));
+    c.moves.push(...L);
+  });
+  // teletransporte: a una casilla libre, o intercambio con la entidad que la ocupa (para todas las clases)
+  on([4], c => { if (!c.E.G.walk(c.x, c.y)) return; const o = foeAt(c.S, c.x, c.y); if (!ent(c.S)(c.x, c.y) || o) c.tp = { x: c.x, y: c.y, swap: o || null } });
   on(Object.keys(MARK).map(Number), (c, e) => {
     const [eid, lo, hi, , dur, , zs = 'P1'] = e, sp = c.E.data.sp[lo]; if (!sp) return;
     const mk = { k: MARK[eid], sid: lo, gr: hi, n: sp.n, cells: inZone(c, zs), cx: c.x, cy: c.y, left: eid === 400 ? -1 : Math.max(1, dur || 1) };
@@ -263,7 +275,10 @@
       }
     }
     if (c.heal > 0) { const w = me(S), mx = S.act ? w.sa.hp : S.hero.hpMax, h0 = w.hp; w.hp = Math.min(mx, h0 + c.heal); c.ev.push({ k: 'heal', to: w.id, v: w.hp - h0, want: c.heal }) }
-    if (c.tp) { const w = me(S); w.x = c.tp.x; w.y = c.tp.y; c.ev.push({ k: 'tp', who: w.id, x: w.x, y: w.y }) }
+    if (c.tp) {
+      const w = me(S), o = c.tp.swap, fx = w.x, fy = w.y; w.x = c.tp.x; w.y = c.tp.y; c.ev.push({ k: 'tp', who: w.id, x: w.x, y: w.y });
+      if (o) { o.x = fx; o.y = fy; c.ev.push({ k: 'tp', who: o.id, x: fx, y: fy, swap: 1 }) }
+    }
     if (c.actG) for (const mk of S.marks) if (mk.k === 'glifo') for (const f of S.foes) if (f.hp > 0 && mk.cells.some(([cx, cy]) => cx === f.x && cy === f.y)) trigger(E, S, mk, f, R, c.ev);
     traps(E, S, R, c.ev);
     const b = o.b;

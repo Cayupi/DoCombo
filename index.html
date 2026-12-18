@@ -986,7 +986,7 @@ function cText(ev,a){
       case 'collide':{msg+=` · choque ${e.with==='obst'?'contra un obstáculo':'contra el '+cNm(e.with)}: <b>-${f1(e.v)}</b>`;const o2=ev.slice(i+1).find(q=>q.k==='dmg'&&q.src==='push'&&q.to===e.with);if(o2)msg+=` y <b>-${f1(o2.v)}</b> al ${cNm(e.with)}`;break}
       case 'heal':msg+=` · robo de vida: <b>+${f1(e.v)}</b> PV${e.v<e.want?' (hasta el máximo)':''}`;break;
       case 'shield':msg+=` · +${f1(e.v)} de escudo`;break;
-      case 'tp':msg+=' · te teletransportas';break;
+      case 'tp':msg+=e.swap?` · intercambias el sitio con el ${cNm(e.who)}`:' · te teletransportas';break;
       case 'mark':msg+=` · coloca ${e.kind==='trampa'?'una trampa':'un glifo'} (${esc(e.n)})`;break;
       case 'trap':case 'glyph':msg+=e.v?` · ${e.k==='trap'?'trampa':'glifo'} «${esc(e.n)}»: <b>-${f1(e.v)}</b>`:` · ${e.k==='trap'?'trampa':'glifo'} «${esc(e.n)}» activado`;break;
       case 'summon':msg+=` · invocas a ${esc(e.n)} (${f1(e.hp)} PV)`;break;
