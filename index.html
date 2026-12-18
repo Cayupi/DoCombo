@@ -350,6 +350,7 @@ pre,.scroll{overflow-x:auto}
 <script src="combate/reglas.js?v=1"></script>
 <script src="combate/combate.js?v=2"></script>
 <script src="combate/figuras.js?v=1"></script>
+<script src="combate/modelos.js?v=1"></script>
 </head>
 <body>
 <header><div class="in">
@@ -929,6 +930,8 @@ function cStart(cfg){
   const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.S)}};
   $('csub').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
   cHover=null;cDraw();
+  {const f=S.foes[0];if(f)DCO.face('h',DCO.dirTo(S.hero.x,S.hero.y,f.x,f.y))}
+  if(DCO.HAS.has(+cfg.cls)&&!DCO.has(cfg.cls))DCO.load(cfg.cls).then(()=>{if(CB&&CB.cfg===cfg)cDraw()});
 }
 function cInit(force){
   if(!H)return;
@@ -979,8 +982,8 @@ async function cPlay(ev,a){
   const cb=CB;CB.busy=true;CB.sel=null;cHover=null;const stack={};
   const fl=(id,txt,col)=>{const p=cPos(id);if(!p)return;const k=stack[id]=(stack[id]||0)+1;cFloat(p,txt,col,(k-1)*22)};
   for(const e of ev){
-    if(e.k==='move'){const end=cPos(e.who);for(const c of e.path){CB.disp={id:e.who,x:c.x,y:c.y};cDraw();await cWait(140);if(CB!==cb)return}CB.disp=null;if(e.lostPm||e.lostPa){fl(e.who,`-${e.lostPm} PM -${e.lostPa} PA`,'#7fd3a0')}}
-    else if(e.k==='cast'){const p=cPos(e.who);cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
+    if(e.k==='move'){const end=cPos(e.who);let pv=null;for(const c of e.path){if(e.who==='h'&&pv)DCO.face('h',DCO.dirTo(pv.x,pv.y,c.x,c.y));pv=c;CB.disp={id:e.who,x:c.x,y:c.y};cDraw();await cWait(140);if(CB!==cb)return}CB.disp=null;if(e.lostPm||e.lostPa){fl(e.who,`-${e.lostPm} PM -${e.lostPa} PA`,'#7fd3a0')}}
+    else if(e.k==='cast'){const p=cPos(e.who);if(e.who===CB.S.hero.id&&DCO.has(CB.cfg.cls)){const hp=cPos(e.who)&&CB.S.hero,ms=DCO.play(CB.cfg.cls,'h',e.sid,DCO.dirTo(hp.x,hp.y,e.x,e.y));if(ms){await cWait(Math.min(700,ms*.4));if(CB!==cb)return}}cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
     else if(e.k==='dmg'){fl(e.to,'-'+f1(e.v)+(e.src==='push'?' empuje':e.crit?'!':''),e.src==='push'?'#e9d36b':ELC[e.el??0]);setTimeout(()=>snd(e.src==='push'?'push':'hit'),140)}
     else if(e.k==='heal')fl(e.to,'+'+f1(e.v),'#3fbf6a');
     else if(e.k==='shield')fl(e.to,'+'+f1(e.v)+' escudo','#7fb4ff');
@@ -1066,7 +1069,7 @@ function cDraw(){
     if(t.t==='o'){h+=`<g class="tok"><polygon points="${X},${Y-TH/2-30} ${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X-TW/2},${Y-30}" class="obt"/><polygon points="${X-TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X-TW/2},${Y}" class="obl"/><polygon points="${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X+TW/2},${Y}" class="obr"/></g>`;continue}
     if(t.t==='i'){h+=`<g class="tok${t.on?' act':''}"><title>${esc(t.n)}</title><ellipse cx="${X}" cy="${Y}" rx="15" ry="7" fill="#0005"/><g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-3} Q${X-14},${Y-30} ${X},${Y-32} Q${X+14},${Y-30} ${X+13},${Y-3} Q${X},${Y+2} ${X-13},${Y-3} Z" fill="#4fae8a" stroke="#1e5a44" stroke-width="1.5"/><circle cx="${X-4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X+4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X-4}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><circle cx="${X+5}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><path d="M${X-6},${Y-31} l-3,-7 M${X+6},${Y-31} l3,-7" stroke="#1e5a44" stroke-width="2" stroke-linecap="round"/></g></g>`;continue}
     h+=`<g class="tok${t.t==='f'&&t.hp<=0?' dead':''}${t.t==='f'&&t.id===CB.cur?' act':''}"><ellipse cx="${X}" cy="${Y}" rx="20" ry="9" fill="#0005"/>`+(t.t==='m'
-      ?`<g transform="translate(${X},${Y})"><g class="idle"><title>${esc((H.clases.find(c=>c.id==CB.cfg.cls)||{}).n||'Tú')}</title>${DCF.svg(CB.cfg.cls)}</g></g>`
+      ?(DCO.has(CB.cfg.cls)?`<g transform="translate(${X},${Y})"><title>${esc((H.clases.find(c=>c.id==CB.cfg.cls)||{}).n||'Tú')}</title>${DCO.svg(CB.cfg.cls,'h')}</g>`:`<g transform="translate(${X},${Y})"><g class="idle"><title>${esc((H.clases.find(c=>c.id==CB.cfg.cls)||{}).n||'Tú')}</title>${DCF.svg(CB.cfg.cls)}</g></g>`)
       :`<g class="sway" style="transform-origin:${X}px ${Y}px"><rect x="${X-2}" y="${Y-12}" width="4" height="12" fill="#6b4a2a"/><path d="M${X-15},${Y-8} Q${X-20},${Y-36} ${X},${Y-48} Q${X+20},${Y-36} ${X+15},${Y-8} Q${X},${Y-2} ${X-15},${Y-8} Z" fill="url(#gSack)" stroke="#5c3b1b" stroke-width="2"/><path d="M${X-8},${Y-34} l5,5 m0,-5 l-5,5 M${X+3},${Y-34} l5,5 m0,-5 l-5,5" stroke="#3b2410" stroke-width="2"/><path d="M${X-6},${Y-20} q6,4 12,0" stroke="#3b2410" stroke-width="2" fill="none" stroke-dasharray="2 2"/><text x="${X}" y="${Y-52}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${t.i}</text></g><rect x="${X-22}" y="${Y-68}" width="44" height="6" rx="3" fill="#0007"/><rect x="${X-22}" y="${Y-68}" width="${(44*t.hp/t.hp0).toFixed(1)}" height="6" rx="3" fill="#e0442b"/>${t.eh>0?`<rect x="${(X+22-44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" y="${Y-68}" width="${(44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" height="6" fill="#6d6a78"><title>${f1(t.eh)} PdV erosionados</title></rect>`:''}${t.sh>0?`<rect x="${X-22}" y="${Y-75}" width="${(44*Math.min(1,t.sh/t.hp0)).toFixed(1)}" height="4" rx="2" fill="#7fb4ff"><title>Escudo: ${f1(t.sh)}</title></rect>`:''}${t.dmg?`<text x="${X}" y="${Y+22}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${f1(t.dmg)}</text>`:''}`)+'</g>'}
   const base=`<defs><linearGradient id="gCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6ae0"/><stop offset="1" stop-color="#3a2d92"/></linearGradient><linearGradient id="gSack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99560"/><stop offset="1" stop-color="#8a5c31"/></linearGradient></defs>`;
   const rg=([a,b])=>f1(a)+(b>a?'–'+f1(b):'');
