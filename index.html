@@ -137,6 +137,9 @@ main[hidden]{display:none}
 .eqmid{grid-area:1/2/6/6;border:1px solid var(--line);border-radius:12px;padding:14px;background:radial-gradient(120% 90% at 50% 0%,var(--supS),transparent 70%),var(--raise);display:flex;flex-direction:column;gap:6px;overflow:auto}
 .who{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 10px;border-bottom:1px solid var(--line)}
 .who b{font-family:var(--fd);font-weight:600;font-size:22px}
+.clsp{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--raise);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+.clsp:hover{border-color:var(--sup)}.clsp:focus-visible{outline:3px solid var(--sup);outline-offset:1px}.clsp:disabled{opacity:.55;cursor:not-allowed}
+.clsp .cico{width:30px;height:30px;background-size:150px 120px}.clsp b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.clsp i{font-style:normal;color:var(--mute);font-size:12px}
 .clsb{border:0;background:none;padding:4px;border-radius:14px;cursor:pointer;line-height:0;transition:transform .15s}
 .clsb:hover{transform:scale(1.08)}.clsb:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
 .cico{display:inline-block;width:64px;height:64px;background:url(ic/clases.webp) no-repeat;background-size:320px 256px;flex:none}
@@ -375,7 +378,7 @@ pre,.scroll{overflow-x:auto}
 <h2>Atacante</h2>
 <label class="chk"><input id="ue" type="checkbox"> Usar mi equipamiento</label>
 <div class="g2">
-<div class="f"><label for="clase">Clase</label><select id="clase"></select></div>
+<div class="f"><label for="clsp">Clase</label><button type="button" class="clsp" id="clsp" title="Cambiar de clase"><span class="cico"></span><b></b><i aria-hidden="true">▼</i></button><select id="clase" class="vh" tabindex="-1" aria-hidden="true"></select></div>
 <div class="f"><label for="lvl">Nivel</label><input id="lvl" type="number" min="1" max="200" value="200"></div>
 </div>
 <div class="g2" style="margin-top:10px">
@@ -653,6 +656,7 @@ function gradeAt(s,lvl){const gs=s.grades.filter(g=>g.pl<=lvl);return gs[gs.leng
 const CLS_IX=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21];
 function clsIc(id,sz=64){const i=CLS_IX.indexOf(+id);if(i<0)return 'display:none';return `background-position:${-(i%5)*sz}px ${-Math.floor(i/5)*sz}px`}
 function clsOpen(){const cur=$('clase').value;$('clg').innerHTML=H.clases.map(c=>`<button data-cls="${c.id}" aria-pressed="${c.id==cur}"><span class="cico" style="${clsIc(c.id,56)}"></span>${esc(c.n)}</button>`).join('');const d=$('cld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');($('clg').querySelector('[aria-pressed=true]')||$('clg').firstChild).focus()}
+function clsSync(){const c=H&&curClass(),b=$('clsp');if(!c||!b)return;b.querySelector('.cico').setAttribute('style',clsIc(c.id,30));b.querySelector('b').textContent=c.n;b.disabled=$('clase').disabled}
 function clsClose(){const d=$('cld');if(d.close)d.close();else d.removeAttribute('open')}
 function curClass(){return H.clases.find(c=>c.id==$('clase').value)||H.clases[0]}
 const fs=x=>(x>0?'+':'')+(Math.round(x*10)/10).toLocaleString('es');
@@ -1276,7 +1280,7 @@ function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
-  if(!H)return;resBars();save();
+  if(!H)return;resBars();save();clsSync();
   estUI();const a=att(),d=dfn(),nst=applyStates(a,d,v('dist')<=1),{list,pair,c,spr}=spells();const ix=new Map(list.filter(s=>!s.wpn).map((s,i)=>[s.id,i]));
   let rows=list.map(s=>({s,r:calc(s,a,d)})).filter(x=>x.r&&($('sd').checked||x.r.e>0||x.r.xt>0));
   const o=$('ord').value;
@@ -1323,7 +1327,8 @@ $('pfil').addEventListener('click',e=>{if(e.target.id==='pfr'){PK.fil={};pkSave(
 $('pkx').addEventListener('click',pkClose);
 $('slots').addEventListener('click',e=>{if(e.target.closest('#clsb'))clsOpen()});
 $('cldx').addEventListener('click',clsClose);
-$('cld').addEventListener('click',e=>{if(e.target===e.currentTarget){clsClose();return}const b=e.target.closest('[data-cls]');if(!b)return;const sel=$('clase');sel.value=b.dataset.cls;clsClose();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));eqRender();$('clsb')&&$('clsb').focus()});
+$('clsp').addEventListener('click',()=>{if(H)clsOpen()});
+$('cld').addEventListener('click',e=>{if(e.target===e.currentTarget){clsClose();return}const b=e.target.closest('[data-cls]');if(!b)return;const sel=$('clase');sel.value=b.dataset.cls;clsClose();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));clsSync();eqRender();const fb=$('vE')&&!$('vE').hidden&&$('clsb')?$('clsb'):$('clsp');fb&&fb.focus()});
 for(const id of ['pq','plv'])$(id).addEventListener('input',()=>{PK.lim=240;pkList()});
 $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
