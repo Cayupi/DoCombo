@@ -203,7 +203,7 @@ details p{max-width:75ch}
 .note{font-size:13px;color:var(--mute);margin:12px 0 0;max-width:90ch}
 pre,.scroll{overflow-x:auto}
 .ft{max-width:1240px;margin:0 auto;padding:0 16px 32px;font-size:13px;color:var(--mute)}.ft a{color:inherit}.ft p{margin:0 0 6px}.ft .legal{color:var(--ink,inherit);font-style:italic}
-#vC{grid-template-columns:minmax(0,1fr) minmax(0,300px)}
+#vC{grid-template-columns:minmax(0,1fr)}
 @media(max-width:900px){#vC{grid-template-columns:minmax(0,1fr)}}
 .cbar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;padding:12px;background:var(--raise);border:1px solid var(--line);border-radius:12px}
 .cbar input,.cbar select{width:auto;min-width:5.5em;background:var(--panel)}
@@ -295,6 +295,75 @@ pre,.scroll{overflow-x:auto}
 .log .tn{color:var(--sup);font-weight:700}.log .cr{color:var(--num);font-weight:700}
 .bufs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px}
 .bufs span{border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--raise)}
+
+/* ===== Arena: combate a pantalla completa con la disposición de DoPoutch ===== */
+.cgo{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:14px}
+.go{appearance:none;cursor:pointer;border:2px solid #2b1d10;border-radius:10px;padding:12px 22px;color:#fff;font:600 16px/1.1 var(--fd);text-shadow:0 1px 1px #000a;background:linear-gradient(#f0b03a,#d07a1c 55%,#a8560f);box-shadow:0 0 0 2px #7a5a2a,inset 0 1px 0 #ffe0a8,0 4px 10px -4px #0008}
+.go:hover{filter:brightness(1.08)}.go:focus-visible{outline:3px solid var(--sup);outline-offset:4px}
+body.arena-on{overflow:hidden}
+.arena{--ap:rgba(33,33,33,.92);--ab:#2f2a20;--al:#4a4233;--at:#efe7d6;color-scheme:dark;position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 42%,#2a241b,#0b0a08 72%);color:var(--at);font-size:14px;overflow:hidden}
+.arena[hidden]{display:none}
+.atop{position:absolute;left:0;right:0;top:0;height:36px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#231f18;box-shadow:0 1px 0 #0008;z-index:5}
+.atit{font:600 12px var(--fd);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.atop .asp{flex:1}
+.abtn{appearance:none;cursor:pointer;background:var(--ab);border:1.7px solid var(--al);border-radius:6px;color:var(--at);font:500 13px var(--fb,Onest,system-ui);padding:3px 10px;min-height:26px;white-space:nowrap}
+.abtn:hover{background:#3a3428}.abtn[aria-pressed=true]#cplace{background:#6a4d1c;border-color:#c9963f}
+.abtn:focus-visible{outline:2px solid #f0b03a;outline-offset:2px}
+.arena .board{position:absolute;top:36px;left:0;right:0;bottom:136px;margin:0;border:0;border-radius:0;background:none;overflow:visible}
+.arena .board svg{width:100%;height:100%}
+.apn{position:absolute;background:var(--ap);border-radius:4px;box-shadow:inset 1px 0 #ffffff1a,inset -1px 0 #ffffff1a,inset 0 1px #ffffff1a,0 2px 8px #0007;z-index:4}
+.apn h3{margin:0;padding:3px 0 2px;text-align:center;font:500 11px var(--fb,Onest,system-ui);letter-spacing:1.5px;text-transform:uppercase;color:#fff;border-bottom:1px solid #ffffff14}
+.atl{top:46px;left:50%;transform:translateX(-50%);padding:5px 8px}
+.arena .tl{flex-wrap:nowrap;align-items:center;gap:6px}
+.arena .tl .tn{font:700 13px var(--fd);color:var(--at);margin-right:2px;white-space:nowrap;text-align:center;line-height:1.1}
+.arena .tl .pp{width:42px;height:42px;border-radius:2px;border:2px solid #0006;background:#755054}
+.arena .tl li:nth-child(2) .pp{background:#3e6683}
+.arena .tl .pp svg{width:36px;height:36px}
+.arena .tl .hb{width:42px;height:4px;border-radius:0;background:#0008}
+.arena .tl li.on{transform:none}.arena .tl li.on .pp{width:48px;height:48px;border-color:#e8b04a;box-shadow:0 0 0 1px #0008,0 0 10px #e8b04a88}
+.ahint{position:absolute;top:118px;left:50%;transform:translateX(-50%);margin:0;max-width:min(620px,90vw);text-align:center;font-size:13px;color:#fff;text-shadow:0 1px 2px #000,0 0 6px #000;z-index:4;pointer-events:none}
+.adps{left:4px;top:100px;width:176px;padding-bottom:8px}
+.adps .meter{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 6px;padding:6px 8px 0;margin:0}
+.adps .meter div{background:none;border:0;padding:0;text-align:center}
+.adps .meter b{font:600 16px var(--fd);color:#f0b03a}
+.adps .meter span{font-size:10px;color:#c9bfae}
+.achat{left:4px;bottom:4px;width:250px;height:132px;display:flex;flex-direction:column}
+.arena .log{flex:1;margin:0;padding:4px 8px;max-height:none;font-size:12.5px;line-height:1.35;color:var(--at);overflow:auto}
+.arena .log li{padding:2px 0;border:0}
+.arena .log .tn{color:#7fd36a}.arena .log b{color:#f5d36b;font-weight:600}.arena .log .cr{color:#ff8a4a}
+.arena .hud{position:absolute;left:262px;right:4px;bottom:4px;height:128px;margin:0;padding:0;background:none;border:0;box-shadow:none;display:flex;gap:8px;align-items:flex-end;justify-content:center;z-index:4}
+.arena .hme{flex-direction:column;gap:0;align-items:center;filter:drop-shadow(0 2px 4px #000)}
+.arena .med{width:78px;height:70px;border-radius:0;box-shadow:none;clip-path:path('M39 69 C33 63 2 44 2 21 C2 9 11 1 21 1 C29 1 35 5 39 11 C43 5 49 1 57 1 C67 1 76 9 76 21 C76 44 45 63 39 69 Z');background:linear-gradient(to top,#d23a3f calc(var(--hp,1)*100%),#3b1416 calc(var(--hp,1)*100%));align-content:center}
+.arena .med::before{inset:4px;border-radius:0;clip-path:inherit;background:radial-gradient(circle at 50% 30%,#ffffff40,#0000 60%);pointer-events:none}
+.arena .med.sh{background:linear-gradient(to top,#8a5cd6 calc(var(--hp,1)*100%),#2b1c48 calc(var(--hp,1)*100%))}
+.arena .med svg,.arena .med span{display:none}
+.arena .med b{font:600 17px var(--fd);color:#fff;-webkit-text-stroke:3px #5a1418;paint-order:stroke fill;margin-top:-6px}
+.arena .pts{display:flex;gap:4px;margin-top:-6px}
+.arena .pts div{width:34px;height:34px}.arena .pts b{font-size:14px;-webkit-text-stroke:2.5px #0008;paint-order:stroke fill}.arena .pts span{display:none}
+.asb{position:relative;padding:0 6px 6px;max-width:min(560px,calc(100vw - 420px))}
+.arena .sbar{gap:3px;padding-top:5px;max-height:106px;overflow:auto;scrollbar-width:thin}
+.arena .sbar button{zoom:.66;border:2px solid #0008;box-shadow:none;border-radius:4px}
+.arena .sbar button[aria-pressed=true]{box-shadow:0 0 0 3px #f0b03a}
+.arena .sbar .sep{display:none}
+.arena .hend{position:relative;padding:12px 6px;display:flex}
+.arena .pass{min-height:38px;padding:6px 16px;font-size:15px;border-radius:7px}
+.arena .bufs{position:absolute;left:262px;bottom:136px;margin:0;z-index:4;max-width:60vw}
+.arena .bufs span{background:var(--ap);border-color:var(--al);color:var(--at);font-size:12px}
+/* tablero con suelo de piedra cálido, como el Kanojedo de DoPoutch */
+.arena .cell{fill:#d8c7a1;stroke:#b9a37a}.arena .cell.alt{fill:#d0bd95}
+.arena .plL{fill:#6b583b}.arena .plR{fill:#54442d}
+.arena .obt{fill:#a08f74}.arena .obl{fill:#76664f}.arena .obr{fill:#5f523f}
+.arena .pond{fill:#6fb0b4;stroke:#c9a44a;stroke-width:2}
+.arena .cell.mv{fill:#7fc08a}.arena .cell.mv.pth{fill:#3f9a52}
+.arena .cell.rg{fill:#8db4ea}.arena .cell.rg.ok{fill:#4a80d8}.arena .cell.rgx{fill:#a8a49a}
+.arena .cell.sR{fill:#d2564a}.arena .cell.sB{fill:#4f7fd0}
+.arena .cell:hover{stroke:#fff}
+@media(max-width:900px){.adps{display:none}.achat{width:200px}.arena .hud{left:208px}}
+@media(max-width:640px){
+  .arena .board{bottom:190px}.achat{left:4px;right:4px;width:auto;height:56px;bottom:134px}
+  .arena .hud{left:4px;height:126px;justify-content:space-between}.asb{max-width:calc(100vw - 200px)}
+  .atl{top:42px;max-width:96vw;overflow:auto}.ahint{top:104px}.atit{display:none}.arena .bufs{left:4px;bottom:196px}
+}
 .col{display:grid;gap:18px;align-content:start}
 .ests{display:grid;gap:2px;max-height:340px;overflow:auto;margin-inline:-6px;padding-inline:6px}
 .ests label{display:flex;gap:10px;align-items:center;color:var(--ink);font-weight:400;font-size:14px;padding:7px 6px;border-radius:8px;cursor:pointer}
@@ -536,7 +605,7 @@ pre,.scroll{overflow-x:auto}
 <main id="vC" hidden>
 <section class="p">
 <div class="top"><div><h2>Simulador de combate</h2><div class="sub" id="csub">Lanza tus hechizos contra muñecos de entrenamiento, turno a turno.</div></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="btn" id="crst">Reiniciar</button></div></div>
+</div>
 <div class="cbar">
 <div class="f"><label for="ctg">Objetivo</label><select id="ctg"><option value="d">Muñeco (sin resistencias)</option><option value="m">Monstruo elegido en Daño</option></select></div>
 <div class="f"><label for="csex">Sexo</label><select id="csex"><option value="m">Masculino</option><option value="f">Femenino</option></select></div>
@@ -546,28 +615,25 @@ pre,.scroll{overflow-x:auto}
 <input id="cpa" type="hidden" value="12"><input id="cpm" type="hidden" value="6"><input id="cpo" type="hidden" value="0"><input id="chp" type="hidden" value="100000">
 <label class="chk"><input id="cvar" type="checkbox" checked> Una variante de cada par</label>
 <label class="chk"><input id="cctl" type="checkbox" checked> Controlar las invocaciones</label>
-<button class="btn" id="cplace" aria-pressed="false">Colocar muñecos</button>
 </div>
+<div class="cgo"><button class="go" id="cgo">Iniciar la simulación</button><span class="sub">El combate se abre a pantalla completa, como en el juego. «Volver» te trae aquí sin perder la partida.</span></div>
+<p class="note">Elige un hechizo y toca una casilla azul para lanzarlo; las grises están a tu alcance pero algo tapa la línea de visión, y al pasar el ratón ves la zona en naranja. Los bloques de piedra y las criaturas cortan la línea de visión y el agua no se puede pisar pero deja ver. Sin hechizo elegido, pasa el ratón por una casilla verde para ver la ruta y los PM que cuesta, y tócala para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
+</section>
+<div class="arena" id="carena" hidden role="dialog" aria-label="Combate">
+<header class="atop"><button class="abtn" id="cback">← Volver</button><b class="atit" id="ctit"></b><span class="asp"></span><button class="abtn" id="cplace" aria-pressed="false">Colocar muñecos</button><button class="abtn" id="crst">Reiniciar</button><button class="abtn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="abtn" id="cfull" title="Pantalla completa">⛶</button></header>
 <div class="board"><svg id="cbd" viewBox="0 0 900 470" role="img" aria-label="Tablero de combate"></svg></div>
+<div class="apn atl"><ol class="tl" id="ctl" aria-label="Orden de turnos"></ol></div>
+<p class="ahint" id="chint" aria-live="polite"></p>
+<section class="apn adps"><h3>Daños</h3><div class="meter"><div><b id="mT">0</b><span>Este turno</span></div><div><b id="mC">0</b><span>Combate</span></div><div><b id="mA">0</b><span>Media por turno</span></div><div><b id="mB">0</b><span>Mejor turno</span></div></div></section>
+<section class="apn achat"><h3>Chat</h3><ul class="log" id="clog"></ul></section>
 <div class="hud">
 <div class="hme"><div class="med" id="cmed" role="img" aria-label="Puntos de vida"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 33 L12 17 Q20 12 28 17 L32 33 Z" fill="#4936b8"/><circle cx="20" cy="13" r="7" fill="#f2c9a0"/><path d="M12.5 12 Q20 1 27.5 12 Q22 8 12.5 12 Z" fill="#4936b8"/></svg><b id="cpv">0</b><span>PV</span></div>
 <div class="pts"><div class="pa" title="Puntos de acción"><b id="cpaN">0</b><span>PA</span></div><div class="pm" title="Puntos de movimiento"><b id="cpmN">0</b><span>PM</span></div></div></div>
-<div class="sbar" id="csb" role="toolbar" aria-label="Hechizos"></div>
-<div class="hend"><ol class="tl" id="ctl" aria-label="Orden de turnos"></ol>
-<button class="pass" id="cend" aria-keyshortcuts="Space" title="Pasar tu turno (barra espaciadora)">Pasar tu turno <span>(space)</span></button></div>
+<section class="apn asb"><h3>Hechizos</h3><div class="sbar" id="csb" role="toolbar" aria-label="Hechizos"></div></section>
+<div class="apn hend"><button class="pass" id="cend" aria-keyshortcuts="Space" title="Pasar tu turno (barra espaciadora)">Fin del turno</button></div>
 </div>
-<div class="sub" id="chint" aria-live="polite"></div>
 <div class="bufs" id="cbuf"></div>
-<p class="note">Elige un hechizo y toca una casilla azul para lanzarlo; las grises están a tu alcance pero algo tapa la línea de visión, y al pasar el ratón ves la zona en naranja. Los bloques de piedra y las criaturas cortan la línea de visión y el agua no se puede pisar pero deja ver. Sin hechizo elegido, pasa el ratón por una casilla verde para ver la ruta y los PM que cuesta, y tócala para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
-</section>
-<aside>
-<section class="p">
-<h2>Daños</h2>
-<div class="meter"><div><b id="mT">0</b><span>Este turno</span></div><div><b id="mC">0</b><span>Combate</span></div><div><b id="mA">0</b><span>Media por turno</span></div><div><b id="mB">0</b><span>Mejor turno</span></div></div>
-<h2 style="margin-top:16px">Registro</h2>
-<ul class="log" id="clog"></ul>
-</section>
-</aside>
+</div>
 </main>
 
 
@@ -953,7 +1019,7 @@ function cCfg(seed){
 function cStart(cfg){
   if(MAP.k!==cfg.mapa){mapLoad(cfg.mapa);$('cmap').value=MAP.k;$('cbd').setAttribute('viewBox',`0 0 900 ${VH}`)}
   const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.S)}};
-  $('csub').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
+  $('csub').textContent=cfg.sub||'';$('ctit').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
   cHover=null;cDraw();
   {const f=S.foes[0];DCO.state('h',null);if(f)DCO.face('h',DCO.dirTo(S.hero.x,S.hero.y,f.x,f.y))}
   {const bf=()=>CB&&CB.cfg===cfg&&CB.S.foes.map(f=>{const k='F'+f.id;DCO.state(k,null);DCO.face(k,DCO.dirTo(f.x,f.y,CB.S.hero.x,CB.S.hero.y)||1);return DCO.bindMon(k,PMOD)}).every(Boolean);if(!bf())DCO.loadMon(PMOD).then(()=>{if(bf())cDraw()})}
@@ -1284,7 +1350,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
     if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
   EQ[sk]=id;pkClose();eqRender()}
 
-function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c)cInit()}}
+function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c)cInit()}}
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
@@ -1353,8 +1419,15 @@ $('oexP').addEventListener('click',optPNG);
 $('cbd').addEventListener('click',e=>{const p=e.target.closest('[data-x]');if(p&&CB)cClick(+p.dataset.x,+p.dataset.y)});
 $('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b&&CB)cPick(+b.dataset.i)});
 $('cend').addEventListener('click',cEnd);
+// arena: el combate a pantalla completa, con la disposición de DoPoutch (frise arriba, daños y chat a la izquierda, vida, hechizos y fin de turno abajo)
+function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;document.body.classList.toggle('arena-on',on);
+  if(on){cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
+$('cgo').addEventListener('click',()=>arena(true));
+$('cback').addEventListener('click',()=>arena(false));
+$('cfull').addEventListener('click',()=>{const a=$('carena');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(a.requestFullscreen)a.requestFullscreen().catch(()=>{})});
+addEventListener('resize',()=>{if(CB&&!$('carena').hidden)cDraw()});
 $('cmute').addEventListener('click',()=>{cMute=!cMute;localStorage.setItem('docombo-mute',cMute?'1':'0');cDraw()});
-document.addEventListener('keydown',e=>{if($('vC').hidden||!CB||e.target.matches('input,select,textarea')||$('pk').open)return;
+document.addEventListener('keydown',e=>{if($('vC').hidden||$('carena').hidden||!CB||e.target.matches('input,select,textarea')||$('pk').open)return;
   if(e.code==='Space'||e.key===' '){e.preventDefault();if(!e.repeat)$('cend').click();return}
   if(e.key==='Escape'){CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}
   else if(/^[1-9]$/.test(e.key)){const L=CB.L.map((o,i)=>[o,i]).filter(([o])=>!o.sep);const p=L[+e.key-1];if(p)cPick(p[1])}});$('crst').addEventListener('click',()=>cInit(true));$('cplace').addEventListener('click',()=>cPlaceMode(!cPlace));

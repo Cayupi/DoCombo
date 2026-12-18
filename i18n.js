@@ -489,6 +489,11 @@ en diagonal|diagonal|en diagonale
 sin línea de visión|no line of sight|sans ligne de vue
 No tienes PM suficientes.|You don't have enough MP.|Tu n'as pas assez de PM.
 Fin del turno|End of turn|Fin du tour
+Iniciar la simulación|Start the simulation|Lancer la simulation
+← Volver|← Back|← Retour
+Chat|Chat|Chat
+Pantalla completa|Full screen|Plein écran
+El combate se abre a pantalla completa, como en el juego. «Volver» te trae aquí sin perder la partida.|The fight opens full screen, like in the game. “Back” brings you here without losing the game.|Le combat s'ouvre en plein écran, comme dans le jeu. « Retour » te ramène ici sans perdre la partie.
 de daño.|damage.|dommages.
 Tú|You|Toi
 estados marcados|states ticked|états cochés
