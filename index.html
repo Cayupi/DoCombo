@@ -439,7 +439,7 @@ body.arena-on{overflow:hidden}
 <p>Calcula el daño de cada hechizo contra un monstruo, busca el combo que más pega con tus PA y pruébalo en el tablero.</p>
 <a class="cred" href="https://dofusdb.fr" target="_blank" rel="noopener">Datos de DofusDB</a></div>
 <div id="st" aria-live="polite">Cargando datos…</div>
-<nav class="nav" aria-label="Secciones"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a><a href="#combate" id="nC">Combate</a></nav>
+<nav class="nav" aria-label="Secciones"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a><a href="#combate" id="nC">Simulador</a></nav>
 </div></header>
 
 <main id="vD">
@@ -1350,7 +1350,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
     if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
   EQ[sk]=id;pkClose();eqRender()}
 
-function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c)cInit()}}
+function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c){cInit();arena(true)}}}
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
@@ -1423,6 +1423,7 @@ $('cend').addEventListener('click',cEnd);
 function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;document.body.classList.toggle('arena-on',on);
   if(on){cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
 $('cgo').addEventListener('click',()=>arena(true));
+$('nC').addEventListener('click',()=>{if(location.hash==='#combate')arena(true)});
 $('cback').addEventListener('click',()=>arena(false));
 $('cfull').addEventListener('click',()=>{const a=$('carena');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(a.requestFullscreen)a.requestFullscreen().catch(()=>{})});
 addEventListener('resize',()=>{if(CB&&!$('carena').hidden)cDraw()});

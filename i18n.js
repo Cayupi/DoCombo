@@ -82,6 +82,7 @@ Secciones|Sections|Sections
 Daño|Damage|Dégâts
 Equipamiento|Equipment|Équipement
 Combate|Combat|Combat
+Simulador|Simulator|Simulateur
 Cargando datos…|Loading data…|Chargement des données…
 Cargando|Loading|Chargement
 No se pudieron cargar los datos.|Could not load the data.|Impossible de charger les données.
