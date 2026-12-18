@@ -531,7 +531,7 @@ daño total|total damage|dégâts totaux
 daño base|base damage|dommages de base
 Estado|State|État
 cayupi.github.io/DoCombo · daño esperado (media del jet y probabilidad de crítico)|cayupi.github.io/DoCombo · expected damage (average roll and critical chance)|cayupi.github.io/DoCombo · dégâts espérés (moyenne du jet et probabilité de critique)
-DoCombo es una herramienta de la comunidad, no afiliada a Ankama. Dofus, sus nombres, iconos y datos de juego son propiedad de Ankama; se usan solo como referencia. Datos de|DoCombo is a community tool, not affiliated with Ankama. Dofus, its names, icons and game data are the property of Ankama; they are used for reference only. Data from|DoCombo est un outil communautaire, non affilié à Ankama. Dofus, ses noms, icônes et données de jeu sont la propriété d'Ankama ; ils sont utilisés uniquement à titre de référence. Données issues de
+DOFUS y sus gráficos, modelos y animaciones son propiedad exclusiva de Ankama Games. DoCombo es un proyecto de fans no oficial, gratuito y sin publicidad, sin relación con Ankama ni aprobado por ella. Datos de|DOFUS and its graphics, models and animations are the exclusive property of Ankama Games. DoCombo is an unofficial, free, ad-free fan project, not affiliated with or endorsed by Ankama. Data from|DOFUS, ses graphismes, modèles et animations sont la propriété exclusive d'Ankama Games. DoCombo est un projet de fan non officiel, gratuit et sans publicité, ni affilié ni approuvé par Ankama. Données issues de
 `;
 const li = L === 'en' ? 1 : 2;
 const D = new Map();
