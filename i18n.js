@@ -432,6 +432,9 @@ Muñeco (sin resistencias)|Dummy (no resistances)|Mannequin (sans résistances)
 Monstruo elegido en Daño|Monster chosen in Damage|Monstre choisi dans Dégâts
 Muñecos|Dummies|Mannequins
 Mapa|Map|Carte
+Sexo|Sex|Sexe
+Masculino|Male|Masculin
+Femenino|Female|Féminin
 Entrenamiento|Training|Entraînement
 Una variante de cada par|One variant of each pair|Une variante par paire
 Colocar muñecos|Place dummies|Placer les mannequins

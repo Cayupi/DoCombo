@@ -227,13 +227,13 @@
   function move(E, S, x, y) {
     const p = pathTo(E, S, x, y); if (!p) return { ok: false, why: 'pm', ev: [] };
     const w = me(S), ev = [], lost = { pm: 0, pa: 0 };
-    let pm = S.pm, pa = S.pa, at = { x: w.x, y: w.y };
+    let pm = S.pm, pa = S.pa, at = { x: w.x, y: w.y }; const from = at;
     for (const c of p) {
       const tk = tackleAt(E, S, at.x, at.y), esc = S.act ? 0 : S.hero.esc, pm2 = afterTackle(pm, esc, tk), pa2 = afterTackle(pa, esc, tk);
       lost.pm += pm - pm2; lost.pa += pa - pa2; pm = pm2 - 1; pa = pa2; at = c;
     }
     w.x = at.x; w.y = at.y; S.pm = pm; S.pa = pa;
-    ev.push({ k: 'move', who: w.id, path: p.map(c => ({ x: c.x, y: c.y })), lostPm: lost.pm, lostPa: lost.pa });
+    ev.push({ k: 'move', who: w.id, fx: from.x, fy: from.y, path: p.map(c => ({ x: c.x, y: c.y })), lostPm: lost.pm, lostPa: lost.pa });
     return { ok: true, ev };
   }
   function cast(E, S, i, x, y, R) {
