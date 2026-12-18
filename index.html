@@ -361,7 +361,7 @@ pre,.scroll{overflow-x:auto}
 <script src="combate/reglas.js?v=1"></script>
 <script src="combate/combate.js?v=3"></script>
 <script src="combate/figuras.js?v=1"></script>
-<script src="combate/modelos.js?v=4"></script>
+<script src="combate/modelos.js?v=5"></script>
 </head>
 <body>
 <header><div class="in">
@@ -1006,11 +1006,11 @@ async function cPlay(ev,a){
     if(e.k==='move'){const hm=e.who==='h'&&DCO.has('h'),run=hm&&e.path.length>=3,ms=hm?(run?170:380):140;let pv=(e.fx!=null)?{x:e.fx,y:e.fy}:null;if(hm)DCO.state('h',run?'run':'walk');
       // como en Dofus: anda hasta 2 casillas y corre a partir de 3; desliza de casilla en casilla sin saltos
       for(const c of e.path){if(hm&&pv)DCO.face('h',DCO.dirTo(pv.x,pv.y,c.x,c.y));CB.disp={id:e.who,x:c.x,y:c.y};cDraw();
-        if(pv&&!RM.matches){const [X0,Y0]=iso(pv.x,pv.y),[X1,Y1]=iso(c.x,c.y),g=$('cbd').querySelector(`.tok[data-id="${e.who}"]`);
-          await new Promise(res=>{const t0=performance.now();const f=now=>{const u=Math.min(1,(now-t0)/ms);if(g)g.setAttribute('transform',`translate(${((X0-X1)*(1-u)).toFixed(1)},${((Y0-Y1)*(1-u)).toFixed(1)})`);u<1&&CB===cb?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
+        if(pv&&!RM.matches){const [X0,Y0]=iso(pv.x,pv.y),[X1,Y1]=iso(c.x,c.y),gs=document.querySelectorAll(`#cbd .tok[data-id="${e.who}"],#cbdf .tok[data-id="${e.who}"]`);
+          await new Promise(res=>{const t0=performance.now();const f=now=>{const u=Math.min(1,(now-t0)/ms);for(const g of gs)g.setAttribute('transform',`translate(${((X0-X1)*(1-u)).toFixed(1)},${((Y0-Y1)*(1-u)).toFixed(1)})`);u<1&&CB===cb?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
         pv=c;if(CB!==cb){DCO.state('h',null);return}}
       if(hm)DCO.state('h',null);CB.disp=null;if(e.lostPm||e.lostPa){fl(e.who,`-${e.lostPm} PM -${e.lostPa} PA`,'#7fd3a0')}}
-    else if(e.k==='cast'){const p=cPos(e.who);let off=false;if(e.who==='h'&&DCO.has('h')){const H0=CB.S.hero,r=DCO.cast('h',e.sid,DCO.dirTo(H0.x,H0.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(H0.x,H0.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}if(!off)cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
+    else if(e.k==='cast'){const p=cPos(e.who);let off=false;if(e.who==='h'&&DCO.has('h')){const H0=CB.S.hero,r=await DCO.cast('h',e.sid,DCO.dirTo(H0.x,H0.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(H0.x,H0.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}if(!off)cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
     else if(e.k==='dmg'){if(e.to==='h'&&DCO.has('h'))DCO.state('h',CB.S.hero.hp<=0?'die':'hit');fl(e.to,'-'+f1(e.v)+(e.src==='push'?' empuje':e.crit?'!':''),e.src==='push'?'#e9d36b':ELC[e.el??0]);setTimeout(()=>snd(e.src==='push'?'push':'hit'),140)}
     else if(e.k==='heal')fl(e.to,'+'+f1(e.v),'#3fbf6a');
     else if(e.k==='shield')fl(e.to,'+'+f1(e.v)+' escudo','#7fb4ff');
@@ -1102,7 +1102,7 @@ function cDraw(){
   const base=`<defs><linearGradient id="gCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6ae0"/><stop offset="1" stop-color="#3a2d92"/></linearGradient><linearGradient id="gSack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99560"/><stop offset="1" stop-color="#8a5c31"/></linearGradient></defs>`;
   const rg=([a,b])=>f1(a)+(b>a?'–'+f1(b):'');
   if(PV)for(const id in PV){const f=S.foes.find(q=>q.id===id),p=PV[id];if(!f)continue;const [X,Y]=iso(f.x,f.y),two=p.p>0;h+=`<g class="prv"><title>Daño esperado ${f1(p.exp)}</title><rect x="${X-56}" y="${Y-(two?118:102)}" width="112" height="${two?38:22}" rx="6"/><text x="${X}" y="${Y-(two?102:86)}" text-anchor="middle">${rg(p.n)}</text>${two?`<text class="pc2" x="${X}" y="${Y-86}" text-anchor="middle">crítico ${rg(p.c)}</text>`:''}</g>`}
-  $('cbd').innerHTML=base+h+DCO.fxSvg(false)+FQ.join('');FQ=[];
+  $('cbd').innerHTML=base+h+DCO.fxSvg(false)+FQ.join('');FQ=[];DCO.after($('cbd'));
   const cSh=()=>DCC.shieldTot(S);
   {const who=S.act?ME:null,hp=who?who.hp:S.hero.hp,mx=who?who.sa.hp:S.hero.hpMax;$('cmed').style.setProperty('--hp',Math.max(0,Math.min(1,hp/Math.max(1,mx))).toFixed(3));$('cmed').classList.toggle('sh',!who&&cSh()>0);$('cmed').setAttribute('aria-label',`${f1(hp)} de ${f1(mx)} PV`)}
   const PP={m:DCF.mini(CB.cfg.cls),i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};

@@ -1,29 +1,99 @@
-// Modelos oficiales de clase (Ankama, uso autorizado con aviso en el pie) para el tablero de combate.
-// Hojas de sprites generadas desde el cliente de Dofus 3:
-//   modelos/<clase>/<m|f>/{stand,walk,hit,die}_{1,5}.webp, aNNN_{1,5}.webp + anims.json {anims, sp:{hechizo:[pasos]}}
-//   modelos/fx/<gfx>_<dir>.webp + fx.json  (efectos sobre el objetivo, el lanzador o las marcas)
+// Modelos oficiales de clase (Ankama, uso autorizado con aviso en el pie) dibujados EN VIVO con WebGL,
+// pieza por pieza en cada fotograma, como el cliente de Dofus 3 (sin hojas de sprites prerenderizadas).
+// Datos (scripts/pack3.py, sacados del cliente del usuario):
+//   modelos/c/<clase>.json  {fps, m|f:{s:[skins], c:[colores]}, an:{stand:'bundle/Anim',...}, sp:{hechizo:[pasos]}}
+//   modelos/s/<skin>.json|.webp  mallas de la skin      modelos/b/<bundle>.json|.webp  huesos
+//   modelos/a/<bundle>/<Anim>_<dir>.json  fotogramas    modelos/fx.json  {fx:{gfx:[dirs]}}
+// Capas: el tablero SVG (#cbd) -> lienzo WebGL (personajes y efectos) -> SVG frontal (#cbdf) con lo que va delante.
 // Direcciones de Dofus: 1 abajo-derecha, 3 abajo-izquierda (espejo de 1), 5 arriba-izquierda, 7 arriba-derecha (espejo de 5).
-// Uso: await DCO.load(cls,sexo); DCO.svg(key) pinta al luchador con los pies en (0,0);
-//      DCO.cast(key,sid,dir,{at:[X,Y],me:[X,Y]}) anima el hechizo y sus efectos; DCO.state(key,'walk'|'run'|'hit'|'die'|null).
+// Uso: await DCO.load(cls,sexo); DCO.bind(key,cls,sexo); DCO.svg(key) deja un ancla en el tablero;
+//      tras pintar el tablero, DCO.after(svg); await DCO.cast(key,sid,dir,{at,me}); DCO.state(key,'walk'|'run'|'hit'|'die'|null).
 (function (root) {
   const HAS = new Set([1]);
   const base = 'modelos/';
-  let FX = null; const PK = {}, ST = {}, LIVE = [];
+  const K = 0.44; // unidades del mundo -> unidades del tablero SVG
+  const JC = {}, DATA = {}, PK = {}, ST = {}, LIVE = [], TX = {};
+  let FXI = null, GL = null, BOARD = null, FRONT = null, CV = null;
   const RM = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pre = u => { if (typeof Image !== 'undefined') { const i = new Image(); i.src = u } };
+  const now = () => performance.now();
+  const getJ = u => JC[u] || (JC[u] = fetch(base + u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json() }).then(j => (DATA[u] = j)));
+  const timeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+
+  // ---------- WebGL ----------
+  function glInit() {
+    if (GL !== null) return GL;
+    GL = false;
+    if (typeof document === 'undefined') return GL;
+    const c = document.createElement('canvas');
+    const o = { alpha: true, premultipliedAlpha: true, antialias: true };
+    const gl = c.getContext('webgl2', o) || c.getContext('webgl', o);
+    if (!gl) return GL;
+    const vs = `attribute vec2 p;attribute vec2 uv;attribute vec4 c;uniform vec4 T;uniform vec2 R;varying vec2 t;varying vec4 k;
+      void main(){gl_Position=vec4((T.x+p.x*T.z)/R.x*2.0-1.0,1.0-(T.y-p.y*T.w)/R.y*2.0,0.0,1.0);t=uv;k=c;}`;
+    const fs = `precision mediump float;varying vec2 t;varying vec4 k;uniform sampler2D s;
+      void main(){vec4 x=texture2D(s,t);gl_FragColor=vec4(min(x.rgb*k.rgb,vec3(x.a))*k.a,x.a*k.a);}`;
+    const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o };
+    try {
+      const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+      const L = n => gl.getAttribLocation(pr, n), buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(L('p')); gl.vertexAttribPointer(L('p'), 2, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(L('uv')); gl.vertexAttribPointer(L('uv'), 2, gl.FLOAT, false, 32, 8);
+      gl.enableVertexAttribArray(L('c')); gl.vertexAttribPointer(L('c'), 4, gl.FLOAT, false, 32, 16);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      GL = { gl, c, uT: gl.getUniformLocation(pr, 'T'), uR: gl.getUniformLocation(pr, 'R'), w2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext };
+      c.className = 'dcocv';
+      c.style.cssText = 'position:absolute;pointer-events:none;z-index:1';
+    } catch (e) { console.warn('DCO WebGL', e); GL = false }
+    return GL;
+  }
+  function tex(u) {
+    if (TX[u]) return TX[u];
+    const T = TX[u] = { ok: false, t: null };
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      const { gl, w2 } = GL; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      const pot = n => (n & (n - 1)) === 0, mip = w2 || (pot(im.width) && pot(im.height));
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      T.t = t; T.ok = true;
+    };
+    im.src = base + u;
+    return T;
+  }
+
+  // ---------- datos ----------
+  async function geomOf(kind, id) {
+    const g = await getJ(kind + '/' + id + '.json');
+    if (!g.tk) { g.tk = kind + '/' + id + '.webp'; if (GL) tex(g.tk) }
+    return g;
+  }
+  async function animOf(path, d) { // path 'bundle/Anim', d 1|5|FX dir
+    const [b, a] = path.split('/'); const [B, A] = await Promise.all([geomOf('b', b), getJ('a/' + b + '/' + a + '_' + d + '.json')]);
+    A.B = B; return A;
+  }
+  const animNow = (path, d) => { const [b, a] = path.split('/'); const A = DATA['a/' + b + '/' + a + '_' + d + '.json'], B = DATA['b/' + b + '.json']; return A && B && B.tk ? (A.B = B, A) : null };
+
   function load(cls, sex) {
     sex = sex === 'f' ? 'f' : 'm'; const id = cls + '/' + sex;
-    if (!HAS.has(+cls)) return Promise.resolve(null);
+    if (!HAS.has(+cls) || !glInit()) return Promise.resolve(null);
     if (PK[id]) return Promise.resolve(PK[id]);
-    const fx = FX ? Promise.resolve(FX) : fetch(base + 'fx/fx.json').then(r => r.json()).then(j => (FX = j)).catch(() => (FX = {}));
-    return Promise.all([fetch(base + id + '/anims.json').then(r => r.json()), fx]).then(([m]) => {
-      m.dir = base + id + '/'; PK[id] = m;
-      for (const k of ['stand_1', 'stand_5', 'walk_1', 'walk_5', 'run_1', 'run_5', 'hit_1', 'hit_5']) pre(m.dir + k + '.webp');
-      return m;
-    }).catch(() => null);
+    return (PK['p' + id] || (PK['p' + id] = (async () => {
+      const [C] = await Promise.all([getJ('c/' + cls + '.json'), getJ('fx.json').then(j => (FXI = j)).catch(() => (FXI = { fx: {} }))]);
+      const S = C[sex], G = await Promise.all(S.s.map(s => geomOf('s', s)));
+      const idx = {}; for (const g of G) for (const k in g.parts) idx[k] = g;
+      const m = { C, idx, colors: S.c, fps: C.fps || 30 };
+      const core = ['stand', 'walk', 'run', 'hit', 'die'].filter(k => C.an[k]);
+      await Promise.all(core.map(k => C.an[k]).flatMap(p => [1, 5].map(d => animOf(p, d))));
+      PK[id] = m; return m;
+    })().catch(e => { console.warn('DCO', e); delete PK['p' + id]; return null })));
   }
   function bind(key, cls, sex) { const s = st(key); s.pk = PK[cls + '/' + (sex === 'f' ? 'f' : 'm')] || null; return !!s.pk }
-  const has = key => !!(ST[key] && ST[key].pk);
+  const has = key => !!(GL && ST[key] && ST[key].pk);
   function dirTo(fx, fy, tx, ty) {
     const sx = (tx - fx) - (ty - fy), sy = (tx - fx) + (ty - fy);
     if (!sx && !sy) return null;
@@ -32,103 +102,163 @@
   function st(key) { return ST[key] || (ST[key] = { dir: 1, a: null, t0: 0, loop: null, pk: null }) }
   const side = d => (d === 1 || d === 3 ? 1 : 5), flip = d => d === 3 || d === 7;
   function face(key, dir) { if (dir) st(key).dir = dir }
-  // estado continuo (walk) o de una vez (hit, die); null vuelve al stand
   function state(key, s) {
     const S = st(key); if (!S.pk) return 0;
     if (s === 'walk' || s === 'run') { S.loop = s; return 0 }
     if (!s) { S.loop = null; return 0 }
-    const k = s + '_' + side(S.dir), A = S.pk.anims[k]; if (!A) return 0;
-    S.a = k; S.t0 = performance.now(); S.hold = s === 'die'; pre(S.pk.dir + k + '.webp');
+    const A = S.pk.C.an[s] && animNow(S.pk.C.an[s], side(S.dir)); if (!A) return 0;
+    S.a = s; S.t0 = now(); S.hold = s === 'die';
     return A.n * 1000 / S.pk.fps;
   }
   // lanza la animación del hechizo y programa sus efectos (target en la casilla, caster sobre el lanzador, mark en el suelo)
-  function cast(key, sid, dir, pos) {
+  async function cast(key, sid, dir, pos) {
     const S = st(key), m = S.pk; if (!m) return { ms: 0, hit: 0 };
     if (dir) S.dir = dir;
-    const plan = m.sp[sid] || m.sp[0] || []; let ms = 0, hit = 0, t = 0;
-    const a = plan.find(p => p[0] === 'a');
-    if (a) {
-      const k = a[1] + '_' + side(S.dir), A = m.anims[k];
-      if (A) { S.a = k; S.t0 = performance.now(); S.hold = false; pre(m.dir + k + '.webp'); ms = A.n * 1000 / m.fps; hit = (A.shot != null ? A.shot : A.n * .4) * 1000 / m.fps }
-    }
-    t = a ? hit : 0;
-    for (const p of plan) {
-      if (p[0] === 'a') continue;
-      const [ty, g, , ori, strata] = p, at = ty === 'c' ? pos.me : pos.at; if (!at) continue;
-      const d = ori ? S.dir : 0, f = fxMeta(g, d); if (!f) continue;
-      pre(base + 'fx/' + f.k + '.webp');
-      const life = f.n * 1000 / FX.fps;
-      LIVE.push({ k: f.k, x: at[0], y: at[1], t0: performance.now() + t, end: performance.now() + t + life, bg: strata === 'background' || ty === 'm', id: Math.random().toString(36).slice(2) });
+    const plan = m.C.sp[sid] || m.C.sp[0] || [], a = plan.find(p => p[0] === 'a'), d = side(S.dir);
+    const fxs = plan.filter(p => p[0] !== 'a').map(p => { const [ty, g, , ori] = p, dirs = (FXI && FXI.fx[g]) || []; const fd = ori && dirs.includes(S.dir) ? S.dir : (dirs.includes(0) ? 0 : dirs[0]); return fd == null ? null : { p, path: g + '/FX', fd } }).filter(Boolean);
+    await timeout(Promise.all([a && m.C.an[a[1]] ? animOf(m.C.an[a[1]], d) : null, ...fxs.map(f => animOf(f.path, f.fd))]).catch(() => null), 2500);
+    let ms = 0, hit = 0;
+    const A = a && m.C.an[a[1]] && animNow(m.C.an[a[1]], d);
+    if (A) { S.a = a[1]; S.t0 = now(); S.hold = false; ms = A.n * 1000 / m.fps; hit = (A.shot != null ? A.shot : A.n * .4) * 1000 / m.fps }
+    const t = A ? hit : 0;
+    for (const f of fxs) {
+      const [ty, , , , strata] = f.p, at = ty === 'c' ? pos.me : pos.at; const F = at && animNow(f.path, f.fd); if (!F) continue;
+      const life = F.n * 1000 / 30;
+      LIVE.push({ path: f.path, d: f.fd, x: at[0], y: at[1], t0: now() + t, end: now() + t + life, bg: strata === 'background' || ty === 'm' });
       ms = Math.max(ms, t + life);
     }
-    return { ms, hit: hit || 0 };
-  }
-  function fxMeta(g, d) {
-    if (!FX || !FX.a) return null;
-    for (const k of [g + '_' + d, g + '_0', g + '_1']) if (FX.a[k]) return Object.assign({ k }, FX.a[k]);
-    return null;
+    return { ms, hit };
   }
   function cur(key) {
-    const S = st(key), m = S.pk, sd = side(S.dir), now = performance.now();
-    if (S.a && m.anims[S.a]) { const A = m.anims[S.a]; if (S.hold || now - S.t0 < A.n * 1000 / m.fps) return { k: S.a, once: true, t0: S.t0, A } }
+    const S = st(key), m = S.pk, sd = side(S.dir), t = now();
+    if (S.a && m.C.an[S.a]) {
+      const A = animNow(m.C.an[S.a], sd);
+      if (A && (S.hold || t - S.t0 < A.n * 1000 / m.fps)) return { A, f: Math.min(A.n - 1, Math.max(0, Math.floor((t - S.t0) * m.fps / 1000))) };
+    }
     S.a = null;
-    const k = (S.loop && m.anims[S.loop + '_' + sd] ? S.loop : 'stand') + '_' + sd;
-    return { k, once: false, t0: 0, A: m.anims[k] };
+    const A = (S.loop && m.C.an[S.loop] && animNow(m.C.an[S.loop], sd)) || animNow(m.C.an.stand, sd);
+    if (!A) return null;
+    return { A, f: RM() ? 0 : Math.floor(t * m.fps / 1000) % A.n };
   }
-  // sprite = <svg> anidado con viewBox sobre la hoja: Chrome no siempre repinta un <div> dentro de foreignObject
-  const rows = A => Math.ceil(A.n / A.c);
-  function fo(attrs, cls, data, url, A, K, fl) {
-    return `<g ${attrs}${fl ? ' transform="scale(-1,1)"' : ''}><svg class="${cls}" ${data} x="${(-A.ox * K).toFixed(1)}" y="${(-A.oy * K).toFixed(1)}" width="${(A.w * K).toFixed(1)}" height="${(A.h * K).toFixed(1)}" viewBox="0 0 ${A.w} ${A.h}" preserveAspectRatio="none" overflow="hidden" style="pointer-events:none"><image href="${url}" width="${A.c * A.w}" height="${rows(A) * A.h}"/></svg></g>`;
+
+  // ---------- montaje de un fotograma ----------
+  const mul = (A, B) => [A[0] * B[0] + A[1] * B[2], A[0] * B[1] + A[1] * B[3], A[2] * B[0] + A[3] * B[2], A[2] * B[1] + A[3] * B[3], A[0] * B[4] + A[1] * B[5] + A[4], A[2] * B[4] + A[3] * B[5] + A[5]];
+  const frT = m => [m[0], m[1], m[3], m[4], m[2], m[5]];
+  const hexCol = h => h ? [0, 2, 4, 6].map(i => parseInt(h.substr(i, 2), 16) / 127) : null;
+  const intCol = n => [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  function frameList(A, f) { // estado acumulado por fotograma (cada ranura recuerda su último sprite, matriz y color)
+    if (!A._s) {
+      A._s = []; const slotRef = {}, refM = {}, refC = {};
+      for (let k = 0; k < A.n; k++) {
+        const draw = [];
+        for (const [i, fl, g, s, x, col, m] of A.f[k]) {
+          const ref = (fl & 0x21) ? (s >= 0 ? 's' + s : 'g' + g) : slotRef[i]; slotRef[i] = ref;
+          if (m) refM[ref] = frT(m); if (col) refC[ref] = hexCol(col); draw.push([i, ref, x]);
+        }
+        draw.sort((a, b) => a[0] - b[0]);
+        A._s.push(draw.map(([, ref, x]) => [ref, x, ref && refM[ref], ref && refC[ref]]));
+      }
+    }
+    return A._s[f];
   }
-  function svg(key) {
-    const S = st(key), m = S.pk; if (!m) return '';
-    const c = cur(key);
-    return fo('', 'dco', `data-key="${key}" data-k="${c.k}"`, m.dir + c.k + '.webp', c.A, m.k, flip(S.dir));
+  function build(A, f, ctx) {
+    const B = A.B, EX = B.ex || [], list = frameList(A, f);
+    ctx.active = new Set(); for (const d of list) if (d[0] && d[0][0] === 's') ctx.active.add(EX[+d[0].slice(1)]);
+    for (const [ref, x, M, tint] of list) {
+      if (!ref || !M) continue; const t = tint || [1, 1, 1, 1];
+      if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm]; if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
+      else { const nm = 'sprite_' + ref.slice(1); if (B.parts[nm]) part(ctx, B, nm, M, [1, 1, 1], t, 0, false) }
+    }
   }
-  // efectos vivos: el tablero los vuelve a pintar en cada redibujado; el bucle añade los nuevos
-  function fxSvg(bg) {
-    const now = performance.now(); let h = '';
-    for (const L of LIVE) if (L.bg === !!bg && now >= L.t0 && now < L.end) h += fxOne(L);
-    return h;
+  function part(ctx, G, nm, M, col, tint, depth, skip) {
+    if (depth > 12) return; const p = G.parts[nm]; if (!p) return;
+    const dl = p.dl; let ch = 0; const stk = [{ M, col, left: Infinity }];
+    for (let k = 0; k < dl.length; k++) {
+      const [sym, ent, t] = dl[k], top = stk[stk.length - 1], T = mul(top.M, t);
+      if (sym < 0) mesh(ctx, G, p.ch[ch++], T, top.col, tint);
+      else {
+        const n2 = G.refs[sym]; let c = top.col;
+        const mc = /^ColorGray_(\d+)_/.exec(n2); if (mc && ctx.colors) { const ci = ctx.colors[+mc[1] - 1]; if (ci != null) c = intCol(ci).map(v => v * 2) }
+        if (skip && ctx.active.has(n2)) { // hijo animado aparte: saltar su subárbol
+          if (ent > 0) { for (let j = 1; j <= ent; j++) if (dl[k + j][0] < 0) ch++; for (let s = stk.length - 1; s > 0; s--) stk[s].left -= ent; k += ent }
+        }
+        else if (ent > 0) stk.push({ M: top.M, col: c, left: ent + 1 }); // los grupos no aplican su transformación (vértices ya colocados)
+        else if (G.parts[n2]) part(ctx, G, n2, T, c, tint, depth + 1, false);
+        else if (ctx.idx[n2]) part(ctx, ctx.idx[n2], n2, T, c, tint, depth + 1, false);
+      }
+      for (let s = stk.length - 1; s > 0; s--) stk[s].left--;
+      while (stk.length > 1 && stk[stk.length - 1].left <= 0) stk.pop();
+    }
   }
-  function fxOne(L) { const A = FX.a[L.k]; return `<g class="dcofx" data-id="${L.id}" transform="translate(${L.x},${L.y})">${fo('', 'dcf', `data-id="${L.id}"`, base + 'fx/' + L.k + '.webp', A, FX.k, false)}</g>` }
-  function pos(el, A, K, f) { el.setAttribute('viewBox', `${(f % A.c) * A.w} ${Math.floor(f / A.c) * A.h} ${A.w} ${A.h}`) }
-  function tick(now) {
-    try { step(now) } catch (e) { if (typeof console !== 'undefined') console.warn('DCO', e) }
+  function mesh(ctx, G, c, M, col, t) {
+    if (!c) return; const [sv, , si, ic] = c, V = G.V, I = G.I;
+    let b = ctx.out[ctx.out.length - 1]; if (!b || b.tk !== G.tk) ctx.out.push(b = { tk: G.tk, v: [] });
+    const a = b.v, r = col[0] * t[0], g = col[1] * t[1], bl = col[2] * t[2], al = t[3];
+    for (let k = 0; k < ic; k++) {
+      const vi = (sv + I[si + k]) * 4, x = V[vi], y = V[vi + 1];
+      a.push(M[0] * x + M[1] * y + M[4], M[2] * x + M[3] * y + M[5], V[vi + 2], V[vi + 3], r, g, bl, al);
+    }
+  }
+
+  // ---------- capas y dibujo ----------
+  function svg(key) { return has(key) ? `<g class="dco" data-key="${key}"></g>` : '' }
+  function fxSvg() { return '' }
+  // tras pintar el tablero: lo que va después del primer personaje pasa a la capa frontal, encima del lienzo
+  function after(svgEl) {
+    BOARD = svgEl; if (!GL || !svgEl) return;
+    const host = svgEl.parentNode; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    if (GL.c.parentNode !== host) host.appendChild(GL.c);
+    if (!FRONT || FRONT.parentNode !== host) {
+      FRONT = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); FRONT.id = 'cbdf'; FRONT.setAttribute('aria-hidden', 'true');
+      FRONT.style.cssText = 'position:absolute;pointer-events:none;z-index:2;overflow:visible'; host.appendChild(FRONT);
+    }
+    FRONT.setAttribute('viewBox', svgEl.getAttribute('viewBox')); const par = svgEl.getAttribute('preserveAspectRatio'); par ? FRONT.setAttribute('preserveAspectRatio', par) : FRONT.removeAttribute('preserveAspectRatio');
+    FRONT.textContent = ''; place();
+    const anc = svgEl.querySelector('.dco'); if (!anc) return;
+    let top = anc; while (top.parentNode !== svgEl) top = top.parentNode;
+    for (let n = top.nextElementSibling; n; n = n.nextElementSibling) { FRONT.appendChild(n.cloneNode(true)); n.style.visibility = 'hidden' }
+  }
+  function place() {
+    const s = BOARD, r = s.getBoundingClientRect(), hr = s.parentNode.getBoundingClientRect(), hp = s.parentNode;
+    const l = (r.left - hr.left - hp.clientLeft + hp.scrollLeft) + 'px', t = (r.top - hr.top - hp.clientTop + hp.scrollTop) + 'px', w = r.width + 'px', h = r.height + 'px';
+    for (const e of [GL.c, FRONT]) if (e && (e.style.left !== l || e.style.top !== t || e.style.width !== w || e.style.height !== h)) Object.assign(e.style, { left: l, top: t, width: w, height: h });
+  }
+  let dirty = false;
+  function render() {
+    if (!GL || !BOARD || !BOARD.isConnected) return;
+    const { gl, c } = GL, t = now();
+    for (let i = LIVE.length - 1; i >= 0; i--) if (t >= LIVE[i].end) LIVE.splice(i, 1);
+    const ancs = [...BOARD.querySelectorAll('.dco')].filter(a => ST[a.dataset.key] && ST[a.dataset.key].pk);
+    const fx = LIVE.filter(L => t >= L.t0);
+    if (!ancs.length && !fx.length) { if (dirty) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); dirty = false } return }
+    place();
+    const dpr = Math.min(2, window.devicePixelRatio || 1), bb = BOARD.getBoundingClientRect(), W = Math.round(bb.width * dpr), H = Math.round(bb.height * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
+    gl.uniform2f(GL.uR, W, H);
+    const br = BOARD.getBoundingClientRect(), bm = BOARD.getScreenCTM(); if (!bm) return;
+    const toPx = (m, x, y) => [((m.a * x + m.c * y + m.e) - br.left) * dpr, ((m.b * x + m.d * y + m.f) - br.top) * dpr, m.a * dpr];
+    const one = (A, f, ctx, px, fl) => {
+      ctx.out = []; build(A, f, ctx);
+      gl.uniform4f(GL.uT, px[0], px[1], (fl ? -1 : 1) * K * px[2], K * px[2]);
+      for (const b of ctx.out) {
+        const T = TX[b.tk]; if (!T || !T.ok || !b.v.length) continue;
+        gl.bindTexture(gl.TEXTURE_2D, T.t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 8);
+      }
+    };
+    const fxOne = L => { const F = animNow(L.path, L.d); if (!F) return; one(F, Math.min(F.n - 1, Math.floor((t - L.t0) * 30 / 1000)), { idx: {}, colors: null }, toPx(bm, L.x, L.y), false) };
+    for (const L of fx) if (L.bg) fxOne(L);
+    const acts = ancs.map(a => ({ a, m: a.getScreenCTM() })).filter(o => o.m).sort((p, q) => p.m.f - q.m.f);
+    for (const { a, m } of acts) {
+      const S = ST[a.dataset.key], C = cur(a.dataset.key); if (!C) continue;
+      one(C.A, C.f, { idx: S.pk.idx, colors: S.pk.colors }, toPx(m, 0, 0).map((v, i) => i === 2 ? m.a * dpr : v), flip(S.dir));
+    }
+    for (const L of fx) if (!L.bg) fxOne(L);
+  }
+  function tick() {
+    try { render() } catch (e) { console.warn('DCO', e) }
     requestAnimationFrame(tick);
   }
-  function step(now) {
-    for (const el of document.querySelectorAll('.dco')) {
-      const key = el.dataset.key, S = ST[key]; if (!S || !S.pk) continue;
-      const m = S.pk, c = cur(key), A = c.A, K = m.k, fl = flip(S.dir); if (!A) continue;
-      if (el.dataset.k !== c.k || el.dataset.fl !== String(fl)) {
-        el.dataset.k = c.k; el.dataset.fl = String(fl);
-        el.setAttribute('x', (-A.ox * K).toFixed(1)); el.setAttribute('y', (-A.oy * K).toFixed(1));
-        el.setAttribute('width', (A.w * K).toFixed(1)); el.setAttribute('height', (A.h * K).toFixed(1));
-        const im = el.querySelector('image'); im.setAttribute('href', m.dir + c.k + '.webp');
-        im.setAttribute('width', A.c * A.w); im.setAttribute('height', rows(A) * A.h);
-        fl ? el.parentNode.setAttribute('transform', 'scale(-1,1)') : el.parentNode.removeAttribute('transform');
-      }
-      let fr = Math.floor((now - c.t0) * m.fps / 1000);
-      fr = c.once ? Math.min(A.n - 1, Math.max(0, fr)) : ((fr % A.n) + A.n) % A.n;
-      if (RM() && !c.once) fr = 0;
-      pos(el, A, K, fr);
-    }
-    if (FX && LIVE.length) {
-      const bd = document.getElementById('cbd');
-      for (let i = LIVE.length - 1; i >= 0; i--) {
-        const L = LIVE[i], A = FX.a[L.k];
-        let g = bd && bd.querySelector(`g.dcofx[data-id="${L.id}"]`);
-        if (now >= L.end) { if (g) g.remove(); LIVE.splice(i, 1); continue }
-        if (now < L.t0) continue;
-        if (!g && bd) {
-          const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'g'); tmp.innerHTML = fxOne(L); g = tmp.firstChild;
-          const tok = L.bg ? bd.querySelector('.tok') : null; tok ? bd.insertBefore(g, tok) : bd.appendChild(g);
-        }
-        if (g) pos(g.querySelector('.dcf'), A, FX.k, Math.min(A.n - 1, Math.floor((now - L.t0) * FX.fps / 1000)));
-      }
-    }
-  }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
-  root.DCO = { load, bind, has, svg, fxSvg, cast, state, face, dirTo, HAS };
+  root.DCO = { load, bind, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
 })(typeof window !== 'undefined' ? window : globalThis);
