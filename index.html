@@ -438,7 +438,7 @@ image.dec{pointer-events:none}
 <script src="combate/reglas.js?v=1"></script>
 <script src="combate/combate.js?v=3"></script>
 <script src="combate/figuras.js?v=1"></script>
-<script src="combate/modelos.js?v=10"></script>
+<script src="combate/modelos.js?v=11"></script>
 </head>
 <body>
 <header><div class="in">
@@ -1102,7 +1102,7 @@ async function cPlay(ev,a){
           await new Promise(res=>{const t0=performance.now();const f=now=>{const u=Math.min(1,(now-t0)/ms);for(const g of gs)g.setAttribute('transform',`translate(${((X0-X1)*(1-u)).toFixed(1)},${((Y0-Y1)*(1-u)).toFixed(1)})`);u<1&&CB===cb?requestAnimationFrame(f):res()};requestAnimationFrame(f)})}
         pv=c;if(CB!==cb){DCO.state(MK,null);return}}
       if(hm)DCO.state(MK,null);CB.disp=null;if(e.lostPm||e.lostPa){fl(e.who,`-${e.lostPm} PM -${e.lostPa} PA`,'#7fd3a0')}}
-    else if(e.k==='cast'){const p=cPos(e.who);let off=false;if(e.who==='h'&&DCO.has('h')){const H0=CB.S.hero,r=await DCO.cast('h',e.sid,DCO.dirTo(H0.x,H0.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(H0.x,H0.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}else if(e.who[0]==='i'&&p&&DCO.has(cMK(e.who))){const K=cMK(e.who);DCO.face(K,DCO.dirTo(p.x,p.y,e.x,e.y));const ms=DCO.state(K,'atk');if(ms){await cWait(Math.min(700,ms*.5));if(CB!==cb)return}}if(!off)cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
+    else if(e.k==='cast'){const p=cPos(e.who);let off=false;if(e.who==='h'&&DCO.has('h')){const H0=CB.S.hero,r=await DCO.cast('h',e.sid,DCO.dirTo(H0.x,H0.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(H0.x,H0.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}else if(e.who[0]==='i'&&p&&DCO.has(cMK(e.who))){const r=await DCO.cast(cMK(e.who),e.sid,DCO.dirTo(p.x,p.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(p.x,p.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}if(!off)cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
     else if(e.k==='dmg'){if(e.to==='h'&&DCO.has('h'))DCO.state('h',CB.S.hero.hp<=0?'die':'hit');else if(DCO.has(cMK(e.to))){const f=e.to[0]==='i'?CB.S.inv.find(q=>q.id===e.to):CB.S.foes.find(q=>q.id===e.to);DCO.state(cMK(e.to),f&&f.hp<=0?'die':'hit')}fl(e.to,'-'+f1(e.v)+(e.src==='push'?' empuje':e.crit?'!':''),e.src==='push'?'#e9d36b':ELC[e.el??0]);setTimeout(()=>snd(e.src==='push'?'push':'hit'),140)}
     else if(e.k==='heal')fl(e.to,'+'+f1(e.v),'#3fbf6a');
     else if(e.k==='shield')fl(e.to,'+'+f1(e.v)+' escudo','#7fb4ff');

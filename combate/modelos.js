@@ -126,7 +126,7 @@
     if (!glInit()) return Promise.resolve(null);
     if (PK[id]) return Promise.resolve(PK[id]);
     return (PK['p' + id] || (PK['p' + id] = (async () => {
-      const C = await getJ('c/' + id + '.json'); C.sp = C.sp || {};
+      const [C] = await Promise.all([getJ('c/' + id + '.json'), FXI ? null : getJ('fx.json').then(j => (FXI = j)).catch(() => null)]); C.sp = C.sp || {};
       const core = ['stand', 'walk', 'run', 'hit', 'die'].filter(k => C.an[k]);
       await Promise.all(core.flatMap(k => (C.an[k + 'D'] ? [C.an[k + 'D']] : [1, 5]).map(d => animOf(C.an[k], d).catch(e => { if (k === 'stand') throw e }))));
       return (PK[id] = { C, idx: {}, colors: null, fps: C.fps || 25 });
@@ -189,7 +189,8 @@
   async function cast(key, sid, dir, pos) {
     const S = st(key), m = S.pk; if (!m) return { ms: 0, hit: 0 };
     if (dir) S.dir = dir;
-    const plan = m.C.sp[sid] || m.C.sp[0] || [], a = plan.find(p => p[0] === 'a'), d = side(S.dir);
+    let plan = m.C.sp[sid] || m.C.sp[0] || []; if (!plan.length && m.C.an.atk) plan = [['a', 'atk', 0]]; // monstruo sin guion: su ataque genérico
+    const a = plan.find(p => p[0] === 'a'), d = a ? sideOf(m.C, a[1], S.dir) : side(S.dir);
     const fxs = plan.filter(p => p[0] !== 'a').map(p => { const [ty, g, , ori] = p, dirs = (FXI && FXI.fx[g]) || []; const fd = ori && dirs.includes(S.dir) ? S.dir : (dirs.includes(0) ? 0 : dirs[0]); return fd == null ? null : { p, path: g + '/FX', fd } }).filter(Boolean);
     await timeout(Promise.all([a && m.C.an[a[1]] ? animOf(m.C.an[a[1]], d) : null, ...fxs.map(f => animOf(f.path, f.fd))]).catch(() => null), 2500);
     let ms = 0, hit = 0;

@@ -1,1 +1,1 @@
-{"v":1,"fps":25,"mon":1,"an":{"stand":"4813/AnimStatique","walk":"4813/AnimMarche","walkD":1,"run":"4813/AnimCourse","runD":1,"hit":"4813/AnimHit","die":"4813/AnimMort","atk":"4813/AnimAttaque0"}}
+{"v":1,"fps":25,"mon":1,"an":{"stand":"4813/AnimStatique","walk":"4813/AnimMarche","walkD":1,"run":"4813/AnimCourse","runD":1,"hit":"4813/AnimHit","die":"4813/AnimMort","atk":"4813/AnimAttaque0","a0":"4813/AnimAttaque0"},"sp":{"29959":[["a","a0",0],["t",4249,1,0,""]],"12884":[["t",4406,1,0,""]]}}
