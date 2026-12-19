@@ -123,16 +123,18 @@
   // monstruo: c/m<hueso>.json {fps, an}; sus piezas están en el propio hueso (sin skins ni colores)
   function loadMon(bone) {
     const id = 'm' + bone;
-    if (!MON.has(+bone) || !glInit()) return Promise.resolve(null);
+    if (!glInit()) return Promise.resolve(null);
     if (PK[id]) return Promise.resolve(PK[id]);
     return (PK['p' + id] || (PK['p' + id] = (async () => {
       const C = await getJ('c/' + id + '.json'); C.sp = C.sp || {};
       const core = ['stand', 'walk', 'run', 'hit', 'die'].filter(k => C.an[k]);
-      await Promise.all(core.map(k => C.an[k]).flatMap(p => [1, 5].map(d => animOf(p, d))));
+      await Promise.all(core.flatMap(k => (C.an[k + 'D'] ? [C.an[k + 'D']] : [1, 5]).map(d => animOf(C.an[k], d).catch(e => { if (k === 'stand') throw e }))));
       return (PK[id] = { C, idx: {}, colors: null, fps: C.fps || 25 });
     })().catch(e => { console.warn('DCO', e); delete PK['p' + id]; return null })));
   }
-  function bindMon(key, bone) { const s = st(key); s.pk = PK['m' + bone] || null; return !!s.pk }
+  function bindMon(key, bone, sc) { const s = st(key); s.pk = PK['m' + bone] || null; s.sc = sc ? sc / 100 : 1; return !!s.pk }
+  // invocaciones: c/inv.json {idMonstruo: [hueso, escala %]}
+  const invLook = mid => getJ('c/inv.json').then(j => j[mid] || null).catch(() => null);
   function load(cls, sex) {
     sex = sex === 'f' ? 'f' : 'm'; const id = cls + '/' + sex;
     if (!HAS.has(+cls) || !glInit()) return Promise.resolve(null);
@@ -173,13 +175,13 @@
     return sy >= 0 ? (sx >= 0 ? 1 : 3) : (sx < 0 ? 5 : 7);
   }
   function st(key) { return ST[key] || (ST[key] = { dir: 1, a: null, t0: 0, loop: null, pk: null }) }
-  const side = d => (d === 1 || d === 3 ? 1 : 5), flip = d => d === 3 || d === 7;
+  const side = d => (d === 1 || d === 3 ? 1 : 5), sideOf = (C, k, d) => C.an[k + 'D'] || side(d), flip = d => d === 3 || d === 7;
   function face(key, dir) { if (dir) st(key).dir = dir }
   function state(key, s) {
     const S = st(key); if (!S.pk) return 0;
     if (s === 'walk' || s === 'run') { S.loop = s; return 0 }
     if (!s) { S.loop = null; return 0 }
-    const A = S.pk.C.an[s] && animNow(S.pk.C.an[s], side(S.dir)); if (!A) return 0;
+    const A = S.pk.C.an[s] && animNow(S.pk.C.an[s], sideOf(S.pk.C, s, S.dir)); if (!A) return 0;
     S.a = s; S.t0 = now(); S.hold = s === 'die';
     return A.n * 1000 / S.pk.fps;
   }
@@ -203,13 +205,13 @@
     return { ms, hit };
   }
   function cur(key) {
-    const S = st(key), m = S.pk, sd = side(S.dir), t = now();
+    const S = st(key), m = S.pk, t = now();
     if (S.a && m.C.an[S.a]) {
-      const A = animNow(m.C.an[S.a], sd);
+      const A = animNow(m.C.an[S.a], sideOf(m.C, S.a, S.dir));
       if (A && (S.hold || t - S.t0 < A.n * 1000 / m.fps)) return { A, f: Math.min(A.n - 1, Math.max(0, Math.floor((t - S.t0) * m.fps / 1000))) };
     }
     S.a = null;
-    const A = (S.loop && m.C.an[S.loop] && animNow(m.C.an[S.loop], sd)) || animNow(m.C.an.stand, sd);
+    const A = (S.loop && m.C.an[S.loop] && animNow(m.C.an[S.loop], sideOf(m.C, S.loop, S.dir))) || animNow(m.C.an.stand, sideOf(m.C, 'stand', S.dir));
     if (!A) return null;
     return { A, f: RM() ? 0 : Math.floor(t * m.fps / 1000) % A.n };
   }
@@ -327,7 +329,7 @@
     const acts = ancs.map(a => ({ a, m: a.getScreenCTM() })).filter(o => o.m).sort((p, q) => p.m.f - q.m.f);
     for (const { a, m } of acts) {
       const S = ST[a.dataset.key], C = cur(a.dataset.key); if (!C) continue;
-      one(C.A, C.f, { idx: S.pk.idx, colors: S.pk.colors }, toPx(m, 0, 0).map((v, i) => i === 2 ? m.a * dpr : v), flip(S.dir));
+      one(C.A, C.f, { idx: S.pk.idx, colors: S.pk.colors }, toPx(m, 0, 0).map((v, i) => i === 2 ? m.a * dpr * (S.sc || 1) : v), flip(S.dir));
     }
     for (const L of fx) if (!L.bg) fxOne(L);
   }
@@ -339,7 +341,7 @@
     if (!SNQ.length || !GL) return;
     const { gl, c } = GL;
     for (let i = SNQ.length - 1; i >= 0; i--) {
-      const { m, r } = SNQ[i], A = animNow(m.C.an.stand, 1); if (!A) continue;
+      const { m, r } = SNQ[i], A = animNow(m.C.an.stand, sideOf(m.C, 'stand', 1)); if (!A) continue;
       const ctx = { idx: m.idx, colors: m.colors, out: [] }; build(A, 0, ctx);
       if (!ctx.out.length || !ctx.out.every(b => TX[b.tk] && TX[b.tk].ok)) continue;
       let y1 = -1e9, y0 = 1e9; for (const b of ctx.out) for (let k = 1; k < b.v.length; k += 8) { y1 = Math.max(y1, b.v[k]); y0 = Math.min(y0, b.v[k]) }
@@ -359,5 +361,5 @@
     requestAnimationFrame(tick);
   }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
-  root.DCO = { snap, snapUrl, load, unload, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
+  root.DCO = { invLook, snap, snapUrl, load, unload, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
 })(typeof window !== 'undefined' ? window : globalThis);
