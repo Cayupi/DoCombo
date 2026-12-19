@@ -490,6 +490,9 @@ en diagonal|diagonal|en diagonale
 sin línea de visión|no line of sight|sans ligne de vue
 No tienes PM suficientes.|You don't have enough MP.|Tu n'as pas assez de PM.
 Fin del turno|End of turn|Fin du tour
+Empezar combate|Start the fight|Lancer le combat
+Colocación|Placement|Placement
+Fase de colocación: toca una casilla azul para elegir dónde empiezas y pulsa «Empezar combate».|Placement phase: tap a blue cell to choose where you start, then press “Start the fight”.|Phase de placement : touche une case bleue pour choisir où tu commences, puis appuie sur « Lancer le combat ».
 Iniciar la simulación|Start the simulation|Lancer la simulation
 ← Volver|← Back|← Retour
 Chat|Chat|Chat
