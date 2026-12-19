@@ -215,7 +215,7 @@ pre,.scroll{overflow-x:auto}
 .cell{fill:light-dark(#e6dec9,#2c2848);stroke:light-dark(#cfc3a6,#3d3862);stroke-width:1;cursor:pointer}
 .cell.alt{fill:light-dark(#ddd3bb,#282443)}
 #csb button .ab{font:700 11px/1 var(--fb,system-ui);color:var(--ink);text-transform:uppercase}.tok.act ellipse{fill:#ffd35a88}
-.mk{pointer-events:none}.mk.gl{fill:light-dark(#7b5cff40,#9d86ff40);stroke:light-dark(#5a3fd6,#a996ff);stroke-width:1.5}.mk.tr{fill:light-dark(#e08a2b22,#e08a2b22);stroke:#d9771c;stroke-width:1.5;stroke-dasharray:5 3}
+.mk{pointer-events:none}.mk.ru{fill:#ffffff10;stroke:#e9b949;stroke-width:2}.mk.au{fill:light-dark(#f0c04018,#f0c04014);stroke:#d9a520;stroke-width:1.2;stroke-dasharray:2 3}.wl{pointer-events:none;stroke-width:5;stroke-linecap:round;opacity:.75}.pt{pointer-events:none;fill:none;stroke-width:3}.pt.on{stroke:#3fd0e8;fill:#3fd0e833;filter:drop-shadow(0 0 6px #3fd0e8)}.pt.off{stroke:#6a7a86;stroke-dasharray:4 3}.cmb{pointer-events:none;font:700 11px Onest,system-ui;fill:#fff;paint-order:stroke;stroke:#000a;stroke-width:3px}.mk.gl{fill:light-dark(#7b5cff40,#9d86ff40);stroke:light-dark(#5a3fd6,#a996ff);stroke-width:1.5}.mk.tr{fill:light-dark(#e08a2b22,#e08a2b22);stroke:#d9771c;stroke-width:1.5;stroke-dasharray:5 3}
 .cell.sR{fill:light-dark(#f08a5d,#a8432a)}.cell.sB{fill:light-dark(#6aa8f0,#2f5f9e)}
 .cell.mv{fill:light-dark(#a6d6b6,#285a45)}
 .cell.rg{fill:light-dark(#9fc2f2,#24467e)}
@@ -433,11 +433,11 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=11"></script>
+<script src="i18n.js?v=12"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=4"></script>
-<script src="combate/reglas.js?v=1"></script>
-<script src="combate/combate.js?v=3"></script>
+<script src="combate/reglas.js?v=2"></script>
+<script src="combate/combate.js?v=4"></script>
 <script src="combate/figuras.js?v=1"></script>
 <script src="combate/modelos.js?v=11"></script>
 </head>
@@ -671,7 +671,7 @@ image.dec{pointer-events:none}
 
 <script>
 {
-const DV='2026121201';
+const DV='2026121901';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str',ic:'neutre',rs:'tx_res_neutre'},{k:'T',n:'Tierra',c:'var(--t)',s:'str',ic:'terre',rs:'tx_res_strength'},{k:'F',n:'Fuego',c:'var(--f)',s:'int',ic:'feu',rs:'tx_res_intelligence'},{k:'W',n:'Agua',c:'var(--w)',s:'cha',ic:'eau',rs:'tx_res_chance'},{k:'A',n:'Aire',c:'var(--a)',s:'agi',ic:'air',rs:'tx_res_agility'}];
@@ -1009,7 +1009,7 @@ function cSpells(){
   const c=curClass(),lvl=v('lvl'),L=[],w=weaponSpell();
   if(w)L.push({s:w,wpn:1});c.spells.forEach((s,i)=>L.push({s,spr:'c'+c.id,ix:i}));L.push({sep:1});H.comunes.forEach((s,i)=>L.push({s,spr:'comunes',ix:i}));
   return L.map(o=>{if(o.sep)return o;let g=gradeAt(o.s,lvl);if(o.wpn&&g)g={...g,los:1};if(!g||!g.ap)return null;const b=buffsOf(g),
-    act=g.e.some(e=>!e[7]&&(isDmg(e[0])||[4,5,6].includes(e[0])||e[0]===950||e[0] in MARK||SUMM.has(e[0])))||!!o.wpn;
+    act=DCR.actsOn(g)||!!o.wpn;
     if(!act&&!hasB(b)&&!g.e.some(e=>e[0] in SHL||e[0]===1026))return null;
     const self=!act||(g.r[1]===0);return{...o,g,b,self}}).filter(Boolean);
 }
@@ -1075,11 +1075,18 @@ function cText(ev,a){
       case 'collide':{msg+=` · choque ${e.with==='obst'?'contra un obstáculo':'contra el '+cNm(e.with)}: <b>-${f1(e.v)}</b>`;const o2=ev.slice(i+1).find(q=>q.k==='dmg'&&q.src==='push'&&q.to===e.with);if(o2)msg+=` y <b>-${f1(o2.v)}</b> al ${cNm(e.with)}`;break}
       case 'heal':msg+=` · robo de vida: <b>+${f1(e.v)}</b> PV${e.v<e.want?' (hasta el máximo)':''}`;break;
       case 'shield':msg+=` · +${f1(e.v)} de escudo`;break;
-      case 'tp':msg+=e.swap?` · intercambias el sitio con el ${cNm(e.who)}`:' · te teletransportas';break;
-      case 'mark':msg+=` · coloca ${e.kind==='trampa'?'una trampa':'un glifo'} (${esc(e.n)})`;break;
+      case 'tp':msg+=e.swap?` · intercambio de sitio con ${cNm(e.who)}`:e.portal?' · cruzas los portales':e.who==='h'?' · te teletransportas':` · teletransporta a ${cNm(e.who)}`;break;
+      case 'telefrag':msg+=` · <b>Telefrag</b> (${cNm(e.a)} y ${cNm(e.b)})`;break;
+      case 'portal':if(e.on&&!ev.slice(0,i).some(q=>q.k==='portal'&&q.x===e.x&&q.y===e.y))msg+=' · coloca un portal';else if(!e.on)msg+=' · desactiva un portal';break;
+      case 'proj':msg+=` · a través de ${e.path.length} portales: <b>+${e.bonus} %</b>`;break;
+      case 'boom':msg+=` · explota ${cNm(e.to)}${e.combo?' (combo '+Math.round(e.combo/20)+')':''}`;break;
+      case 'wall':msg+=` · muro sobre ${cNm(e.to)}`;break;
+      case 'rune':msg+=` · activa la ${esc(e.n)}`;break;
+      case 'ap':msg+=` · +${e.v} PA`;break;
+      case 'mark':if(!ev.slice(0,i).some(q=>q.k==='mark'&&q.n===e.n))msg+=` · coloca ${e.kind==='trampa'?'una trampa':e.kind==='runa'?'una runa':e.kind==='aura'?'un glifo aura':'un glifo'} (${esc(e.n)})`;break;
       case 'trap':case 'glyph':msg+=e.v?` · ${e.k==='trap'?'trampa':'glifo'} «${esc(e.n)}»: <b>-${f1(e.v)}</b>`:` · ${e.k==='trap'?'trampa':'glifo'} «${esc(e.n)}» activado`;break;
       case 'summon':msg+=` · invocas a ${esc(e.n)} (${f1(e.hp)} PV)`;break;
-      case 'nosum':msg+=e.why==='limite'?` · límite de invocaciones (${e.max})`:' · no hay casilla libre para invocar';break;
+      case 'nosum':if(!ev.slice(0,i).some(q=>q.k==='nosum'))msg+=e.why==='limite'?` · límite de invocaciones (${e.max})`:' · no hay casilla libre para invocar';break;
       case 'ren':msg+=` · el reenvío ${e.to==='h'?'te':'le'} quita <b>${f1(e.v)}</b>`;break;
       case 'buff':msg+=`. Aplica: ${esc(bText(e.b,nm))}${e.dur>0?' ('+e.dur+' turno'+(e.dur>1?'s':'')+')':''}`;break;
       case 'dead':msg+=` · <b>${cNm(e.to)} derrotado</b>`;break;
@@ -1106,7 +1113,10 @@ async function cPlay(ev,a){
       if(hm)DCO.state(MK,null);CB.disp=null;if(e.lostPm||e.lostPa){fl(e.who,`-${e.lostPm} PM -${e.lostPa} PA`,'#7fd3a0')}}
     else if(e.k==='cast'){const p=cPos(e.who);let off=false;if(e.who==='h'&&DCO.has('h')){const H0=CB.S.hero,r=await DCO.cast('h',e.sid,DCO.dirTo(H0.x,H0.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(H0.x,H0.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}else if(e.who[0]==='i'&&p&&DCO.has(cMK(e.who))){const r=await DCO.cast(cMK(e.who),e.sid,DCO.dirTo(p.x,p.y,e.x,e.y),{at:iso(e.x,e.y),me:iso(p.x,p.y)});if(r.ms){off=true;await cWait(Math.min(1200,r.hit));if(CB!==cb)return}}if(!off)cFx(p,e.cells,e.el!=null?ELC[e.el]:'#ffd35a',e.crit);snd(e.crit?'crit':e.cells.length?'cast':'buff')}
     else if(e.k==='dmg'){if(e.to==='h'&&DCO.has('h'))DCO.state('h',CB.S.hero.hp<=0?'die':'hit');else if(DCO.has(cMK(e.to))){const f=e.to[0]==='i'?CB.S.inv.find(q=>q.id===e.to):CB.S.foes.find(q=>q.id===e.to);DCO.state(cMK(e.to),f&&f.hp<=0?'die':'hit')}fl(e.to,'-'+f1(e.v)+(e.src==='push'?' empuje':e.crit?'!':''),e.src==='push'?'#e9d36b':ELC[e.el??0]);setTimeout(()=>snd(e.src==='push'?'push':'hit'),140)}
-    else if(e.k==='heal')fl(e.to,'+'+f1(e.v),'#3fbf6a');
+    else if(e.k==='heal'){if(e.v>0)fl(e.to,'+'+f1(e.v),'#3fbf6a')}
+    else if(e.k==='telefrag'){fl(e.a,'Telefrag','#ebc304');fl(e.b,'Telefrag','#ebc304')}
+    else if(e.k==='boom'){cFx({x:e.x,y:e.y},DCM.zone('C2',e.x,e.y,e.x,e.y-1,MAP.G).map(q=>[q[0],q[1]]),'#ff8a3d',true);snd('crit')}
+    else if(e.k==='proj')fl(cMe().id,'Portal +'+e.bonus+' %','#3fd0e8');
     else if(e.k==='shield')fl(e.to,'+'+f1(e.v)+' escudo','#7fb4ff');
     else if(e.k==='ren')fl(e.to,'-'+f1(e.v),'#e0442b');
     else if(e.k==='buff'&&!ev.some(q=>q.k==='dmg'))fl(cMe().id,e.b.ap?'+'+e.b.ap+' PA':'Estado','#ffd35a');
@@ -1210,7 +1220,11 @@ function cDraw(){
     h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
     if(PL&&PT.get(k)===PT.size){const used=P.pm-PL.pm;h+=`<text class="pc" x="${X}" y="${Y+5}" text-anchor="middle">${used} PM${P.pa-PL.pa?' · -'+(P.pa-PL.pa)+' PA':''}</text>`}
   }
-  for(const mk of S.marks)for(const [x,y] of mk.cells){if(!MAP.G.walk(x,y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"/>`}
+  for(const mk of S.marks)for(const [x,y] of mk.cells){if(!MAP.G.walk(x,y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':mk.k==='runa'?'ru':mk.k==='aura'?'au':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"><title>${esc((mk.k==='runa'?'Runa: ':mk.k==='aura'?'Glifo aura: ':'')+mk.n)}</title></polygon>`}
+  // muros del Tymador (color del tipo de bomba) y portales del Selotrop (azul activo, gris desactivado)
+  const WC={3112:'#e0603a',3113:'#5cc16a',3114:'#4a9be8',5161:'#b08a4a'};
+  for(const w of S.walls||[]){const a=S.inv.find(q=>q.id===w.a),b=S.inv.find(q=>q.id===w.b);if(!a||!b)continue;const [X0,Y0]=iso(a.x,a.y),[X1,Y1]=iso(b.x,b.y);h+=`<line class="wl" x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y1}" stroke="${WC[w.mid]||'#e0603a'}"/>`}
+  for(const p of S.portals||[]){const [X,Y]=iso(p.x,p.y);h+=`<ellipse class="pt ${p.off>0?'off':'on'}" cx="${X}" cy="${Y}" rx="${TW/2-9}" ry="${TH/2-5}"><title>Portal${p.off>0?' (desactivado)':''}</title></ellipse>`}
   const at=o=>CB.disp&&CB.disp.id===o.id?{x:CB.disp.x,y:CB.disp.y}:{x:o.x,y:o.y};
   const toks=[...S.foes.map(f=>({...f,...at(f),t:'f'})),...S.inv.filter(q=>q.hp>0).map(q=>({...at(q),id:q.id,mid:q.mid,n:q.n,t:'i',on:q.id===S.act||q.id===CB.cur})),{...at(S.hero),t:'m'},...(MAP.dec?[]:MAP.obs.map(([x,y])=>({x,y,t:'o'})))].sort((p,q)=>p.x+p.y-q.x-q.y);
   h+=DCO.fxSvg(true);
@@ -1223,6 +1237,7 @@ function cDraw(){
       :(DCO.has('F'+t.id)?`<g transform="translate(${X},${Y})"><title>Poutch Ingball ${t.i}</title>${DCO.svg('F'+t.id)}</g><text x="${X}" y="${Y-120}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${t.i}</text>`:`<g class="sway" style="transform-origin:${X}px ${Y}px"><rect x="${X-2}" y="${Y-12}" width="4" height="12" fill="#6b4a2a"/><path d="M${X-15},${Y-8} Q${X-20},${Y-36} ${X},${Y-48} Q${X+20},${Y-36} ${X+15},${Y-8} Q${X},${Y-2} ${X-15},${Y-8} Z" fill="url(#gSack)" stroke="#5c3b1b" stroke-width="2"/><path d="M${X-8},${Y-34} l5,5 m0,-5 l-5,5 M${X+3},${Y-34} l5,5 m0,-5 l-5,5" stroke="#3b2410" stroke-width="2"/><path d="M${X-6},${Y-20} q6,4 12,0" stroke="#3b2410" stroke-width="2" fill="none" stroke-dasharray="2 2"/><text x="${X}" y="${Y-52}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${t.i}</text></g>`)+`<rect x="${X-22}" y="${Y-hb}" width="44" height="6" rx="3" fill="#0007"/><rect x="${X-22}" y="${Y-hb}" width="${(44*t.hp/t.hp0).toFixed(1)}" height="6" rx="3" fill="#e0442b"/>${t.eh>0?`<rect x="${(X+22-44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" y="${Y-hb}" width="${(44*Math.min(t.eh,t.hp0)/t.hp0).toFixed(1)}" height="6" fill="#6d6a78"><title>${f1(t.eh)} PdV erosionados</title></rect>`:''}${t.sh>0?`<rect x="${X-22}" y="${Y-75}" width="${(44*Math.min(1,t.sh/t.hp0)).toFixed(1)}" height="4" rx="2" fill="#7fb4ff"><title>Escudo: ${f1(t.sh)}</title></rect>`:''}${t.dmg?`<text x="${X}" y="${Y+22}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${f1(t.dmg)}</text>`:''}`)+'</g>'}
   const base=`<defs><linearGradient id="gCape" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6ae0"/><stop offset="1" stop-color="#3a2d92"/></linearGradient><linearGradient id="gSack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c99560"/><stop offset="1" stop-color="#8a5c31"/></linearGradient></defs>`;
   const rg=([a,b])=>f1(a)+(b>a?'–'+f1(b):'');
+  for(const q of S.inv)if(q.bomb&&q.hp>0){const [X,Y]=iso(q.x,q.y);h+=`<text class="cmb" x="${X}" y="${Y-40}" text-anchor="middle">Combo ${Math.round((q.combo||0)/20)}</text>`}
   if(PV)for(const id in PV){const f=S.foes.find(q=>q.id===id),p=PV[id];if(!f)continue;const [X,Y]=iso(f.x,f.y),two=p.p>0;h+=`<g class="prv"><title>Daño esperado ${f1(p.exp)}</title><rect x="${X-56}" y="${Y-(two?118:102)}" width="112" height="${two?38:22}" rx="6"/><text x="${X}" y="${Y-(two?102:86)}" text-anchor="middle">${rg(p.n)}</text>${two?`<text class="pc2" x="${X}" y="${Y-86}" text-anchor="middle">crítico ${rg(p.c)}</text>`:''}</g>`}
   $('cbd').innerHTML=base+h+DCO.fxSvg(false)+FQ.join('');FQ=[];DCO.after($('cbd'));
   const cSh=()=>DCC.shieldTot(S);
@@ -1230,12 +1245,12 @@ function cDraw(){
   const pImg=k=>{const u=DCO.snapUrl(k);if(u)return `<img src="${u}" alt="">`;const q=k+'|'+CB.cfg.cls+'|'+CB.cfg.sex;if(DCO.has(k)&&!cSnapQ.has(q)){cSnapQ.add(q);DCO.snap(k).then(u=>{if(u&&CB)cDraw()})}return null};
   const PP={m:pImg('h')||DCF.mini(CB.cfg.cls),i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};
   const tlI=(cls,pp,lbl,pc)=>`<li class="${cls}" title="${esc(lbl)}"><span class="pp">${pp}</span><span class="hb"><i style="width:${(100*Math.max(0,pc)).toFixed(1)}%"></i></span><span class="vh">${esc(lbl)}</span></li>`;
-  $('cend').textContent=CB.prep?'Empezar combate':'Fin del turno';$('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',PP.i,q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i,f.hp/f.hp0)).join('');
+  $('cend').textContent=CB.prep?'Empezar combate':'Fin del turno';$('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',PP.i,q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i,f.hp/f.hp0)).join('');
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
   $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=P.pa;$('cpmN').textContent=P.pm;
   $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
-    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${o.g.ap}</span></button>`}).join('');
-  $('cbuf').innerHTML=S.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+S.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':'Glifo'}: ${esc(mk.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+S.inv.filter(q=>q.hp>0).map(q=>`<span>Invocación: ${esc(q.n)}</span>`).join('')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:'');
+    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${DCC.apCost(CB.E,cS(),o)} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${DCC.apCost(CB.E,cS(),o)} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${DCC.apCost(CB.E,cS(),o)}</span></button>`}).join('');
+  $('cbuf').innerHTML=S.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+S.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':mk.k==='runa'?'Runa':mk.k==='aura'?'Glifo aura':'Glifo'}: ${esc(mk.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+S.inv.filter(q=>q.hp>0).map(q=>`<span>${q.bomb?'Bomba':'Invocación'}: ${esc(q.n)}${q.bomb?' · combo '+Math.round((q.combo||0)/20):''}</span>`).join('')+((S.portals||[]).length?`<span>Portales: ${S.portals.filter(p=>p.off<=0).length}/${S.portals.length} activos</span>`:'')+((S.walls||[]).length?`<span>Muros: ${S.walls.length}</span>`:'')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:'');
   const nT=S.turns.length+(S.dT>0?1:0);
   $('mT').textContent=f1(S.dT);$('mC').textContent=f1(S.tot);$('mA').textContent=f1(nT?S.tot/nT:0);$('mB').textContent=f1(Math.max(S.dT,...S.turns,0));
 }

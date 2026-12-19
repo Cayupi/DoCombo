@@ -4,14 +4,20 @@
    - Las acciones ({t:'move',x,y} · {t:'cast',i,x,y} · {t:'end'}) devuelven eventos ({k:'dmg',…}); el render solo pinta eventos.
    - El azar sale de un generador con semilla guardado en S (la misma semilla y las mismas acciones dan el mismo combate).
      También admite tiradas forzadas (mínimo / medio / máximo, crítico sí o no) para previsualizar y calcular la esperanza.
-   - Cada efecto se resuelve con un manejador por actionId (HANDLERS). */
+   - Cada efecto se resuelve con un manejador por actionId (HANDLERS).
+   - Máscaras de objetivo (a aliados con el lanzador, g aliados sin él, A enemigos, C lanzador, P/p invocación propia o no,
+     F/f monstruo, E/e estado del objetivo, *E/*e estado del lanzador, T telefragueado, R/r a través de un portal).
+   - Subhechizos (1160, 792, 2160, 2794, 2960, 1017, 1019): lanzan otro hechizo de extra.json sobre el objetivo; así
+     funcionan el telefrag, el combo de las bombas, las runas, las torretas y los glifos aura con los datos del juego.
+   - Recursos de clase: portales del Selotrop, bombas y muros del Tymador, torretas del Steamer, runas del Hipermago,
+     glifos aura del Feca. */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
   const M = factory(isNode ? require('./motor.js') : root.DCM, isNode ? require('./reglas.js') : root.DCR);
   if (isNode) module.exports = M; else root.DCC = M;
 })(typeof self !== 'undefined' ? self : this, function (DCM, DCR) {
   'use strict';
-  const { DMG, STEAL, PHP, BEST, MARK, SUMM, SHL, pBase, hit, buffsOf, hasB, applyB, dmgG, invStats, condOk, isDmg } = DCR;
+  const { DMG, STEAL, PHP, BEST, BESTS, MARK, SUMM, SHL, FX, pBase, hit, buffsOf, hasB, applyB, dmgG, invStats, isDmg, actsOn } = DCR;
   const VERSION = 1;
   const md = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
   const cl = a => ({ ...a, el: a.el ? [...a.el] : undefined, rp: a.rp ? [...a.rp] : undefined, rf: a.rf ? [...a.rf] : undefined });
@@ -31,6 +37,12 @@
 
   // --- datos de invocaciones y glifos (extra.json) ---
   const subG = (data, id, gr) => { const s = data.sp[id]; if (!s || !s.grades.length) return null; return s.grades[Math.min(Math.max(1, gr || 1), s.grades.length) - 1] };
+  // bombas del Tymador: explosión directa y muro de cada tipo (el cliente los enlaza fuera de los efectos, en SpellBombs)
+  const BOMB = { 3112: { exp: 13455, wall: 13458 }, 3113: { exp: 13467, wall: 13461 }, 3114: { exp: 13462, wall: 13465 }, 5161: { exp: 13504, wall: 13501 } };
+  const ENCENDIDO = 13468, COMBO = 20497, COMBO0 = 2484, WALL_MAX = 7, PORTAL_MAX = 4, PORTAL_STACK = 10;
+  // estados de variante del Selotrop: con Portal (3737) o con Errancia (3738) en la barra
+  const PASSIVE = { 14574: 3737, 14604: 3738 };
+  const TURN_ST = 2483; // «en el turno del lanzador»: los muros pegan más fuerte (supuesto S19)
   function invSpells(data, m, lvl) {
     const L = [];
     (m.sp || []).forEach((id, j) => {
@@ -40,7 +52,6 @@
     });
     return L;
   }
-  const actsOn = g => g.e.some(e => !e[7] && (isDmg(e[0]) || [4, 5, 6].includes(e[0]) || e[0] === 950 || e[0] in MARK || SUMM.has(e[0])));
   function invL(E, q) {
     return invSpells(E.data, E.data.inv[q.mid], E.lvl).map(o => { const g = o.g; if (!g.ap) return null; return { s: o.s, g, b: buffsOf(g), sum: 1, self: !actsOn(g) || g.r[1] === 0 } }).filter(Boolean);
   }
@@ -52,11 +63,13 @@
     const h = cfg.hero, d0 = cfg.d0;
     const S = {
       v: VERSION, turn: 1, rng: { s: (cfg.seed >>> 0) || 1, n: 0 }, seed: (cfg.seed >>> 0) || 1,
-      hero: { id: 'h', x: h.x, y: h.y, hp: h.hp, hpMax: h.hp, a0: h.a0, po: h.po || 0, esc: h.esc || 0 },
+      hero: { id: 'h', x: h.x, y: h.y, hp: h.hp, hpMax: h.hp, a0: h.a0, po: h.po || 0, esc: h.esc || 0, st: { [TURN_ST]: -1 } },
       pa: h.pa, pm: h.pm, act: null, heroPos: null, cur: null,
       foes: cfg.foes.map((p, k) => ({ id: 'f' + (k + 1), i: k + 1, x: p.x, y: p.y, hp: cfg.hp0, hp0: cfg.hp0, sh: d0.sh || 0, eh: 0, dmg: 0, st: {}, dead: 0 })),
       d0, pr: cfg.pr || 0, inv: [], nInv: 0, shs: [], buffs: [], marks: [], cd: { ...(cfg.cd || {}) }, used: {}, usedT: {}, lock: [], rf: 0, dT: 0, tot: 0, turns: [],
+      portals: [], nPortal: 0, walls: [], wallHit: {},
     };
+    for (const o of cfg.L || []) if (o && o.s && PASSIVE[o.s.id]) S.hero.st[PASSIVE[o.s.id]] = -1;
     return { E, S };
   }
 
@@ -66,6 +79,19 @@
   const ent = S => (x, y) => (S.heroPos ? S.heroPos.x === x && S.heroPos.y === y : false) || (S.hero.x === x && S.hero.y === y) || S.inv.some(q => q.hp > 0 && q.x === x && q.y === y) || S.foes.some(f => f.hp > 0 && f.x === x && f.y === y);
   const libre = S => { const o = ent(S); return (x, y) => !o(x, y) };
   const foeAt = (S, x, y) => S.foes.find(f => f.hp > 0 && f.x === x && f.y === y);
+  // todas las entidades vivas: tú, tus invocaciones (bombas y torretas incluidas) y los muñecos
+  const ents = S => [S.hero, ...S.inv.filter(q => q.hp > 0), ...S.foes.filter(f => f.hp > 0)];
+  const entAt = (S, x, y) => ents(S).find(q => q.x === x && q.y === y);
+  const byId = (S, id) => (id === 'h' ? S.hero : id[0] === 'f' ? S.foes.find(f => f.id === id) : S.inv.find(q => q.id === id));
+  const team = q => (q.id[0] === 'f' ? 1 : 0);
+  const stOf = q => q.st || (q.st = {});
+  const isBomb = q => !!(q && q.mid && BOMB[q.mid]);
+  // coste en PA: las bombas cuestan 1 PA más por cada bomba del mismo tipo que ya tengas en el terreno
+  function apCost(E, S, o) {
+    let ap = o.g.ap;
+    for (const e of o.g.e) if (SUMM.has(e[0]) && BOMB[e[1]]) ap += S.inv.filter(q => q.hp > 0 && q.mid === e[1]).length;
+    return ap;
+  }
   const po = S => (S.act ? 0 : S.hero.po);
   function stats(S, melee) {
     const w = me(S), a = cl(S.act ? w.sa : S.hero.a0), d = cl(S.d0), a2 = cl(a);
@@ -81,7 +107,7 @@
     if (S.lock.includes(o.s.id)) return 'variante';
     if (S.cd[o.s.id] > 0) return 'recarga';
     if ((S.used[o.s.id] || 0) >= limit(o)) return 'usos';
-    if (o.g.ap > S.pa) return 'pa';
+    if (apCost(E, S, o) > S.pa) return 'pa';
     if (o.g.e.some(e => SUMM.has(e[0]) && E.data.inv[e[1]] && E.data.inv[e[1]].slot) && S.inv.filter(q => q.hp > 0 && q.slot).length >= E.maxInv) return 'invocaciones';
     return '';
   }
@@ -142,6 +168,14 @@
     // reenvío: solo golpes directos (no glifos, trampas ni invocaciones); como mucho la mitad del golpe
     if (!why && S.d0.ren > 0) { const back = Math.min(S.d0.ren, Math.floor(x / 2)); if (back > 0) { S.rf += back; hurtMe(S, back); ev.push({ k: 'ren', to: me(S).id, v: back }) } }
   }
+  // daño a una entidad de tu equipo (muros y explosiones de bombas, zonas que tocan a aliados)
+  const DN = () => ({ rp: [0, 0, 0, 0, 0], rf: [0, 0, 0, 0, 0], rc: 0, rm: 0, pj: false, eh: 0 });
+  function hurtAlly(S, q, x, ev, el, why) {
+    if (x <= 0) return;
+    if (q.id === 'h') { for (const s2 of S.shs) { const t = Math.min(s2.v, x); s2.v -= t; x -= t } S.shs = S.shs.filter(s2 => s2.v > 0); S.hero.hp = Math.max(0, S.hero.hp - x) }
+    else q.hp = Math.max(0, q.hp - x);
+    ev.push({ k: 'dmg', to: q.id, v: x, el, src: why || 'hit', ally: 1 });
+  }
   function hurtMe(S, x) {
     if (S.act) { const q = me(S); q.hp = Math.max(0, q.hp - x); return }
     for (const q of S.shs) { const t = Math.min(q.v, x); q.v -= t; x -= t }
@@ -151,7 +185,7 @@
   // pre: tirada ya hecha (un efecto de zona tira una sola vez para todas sus cibles, como en el juego)
   function roll(R, eid, lo, hi, a, d, crit, melee, g, bo, zd, pre) {
     const h = Math.max(lo, hi || lo), r = (pre ?? R.int(lo, h)) + (eid in PHP ? 0 : bo);
-    if (eid === BEST) { let el = 0, x = -1; for (let e = 0; e < 5; e++) { const t = hit(r, e, a, d, crit, melee, g.zs, g.zm, zd, false, g.wpn); if (t > x) { x = t; el = e } } return [el, x] }
+    if (eid === BEST || eid === BESTS) { let el = 0, x = -1; for (let e = 0; e < 5; e++) { const t = hit(r, e, a, d, crit, melee, g.zs, g.zm, zd, null, g.wpn); if (t > x) { x = t; el = e } } return [el, x] }
     const el = DMG[eid] ?? STEAL[eid] ?? PHP[eid] ?? 0;
     return [el, hit(r, el, a, d, crit, melee, g.zs, g.zm, zd, pBase(eid, a, d), g.wpn)];
   }
@@ -161,50 +195,127 @@
   const HANDLERS = {};
   const on = (ids, f) => { for (const id of ids) HANDLERS[id] = f };
   const inZone = (c, zs) => DCM.zone(zs, c.x, c.y, c.from.x, c.from.y, c.E.G);
+  // estados del lanzador: los de una invocación incluyen los de su invocador (para «*E» en muros y explosiones)
+  const srcSt = (S, q) => (q.owner ? { ...stOf(byId(S, q.owner) || {}), ...stOf(q) } : stOf(q));
+  // condiciones que dependen del lanzamiento y no del objetivo: *E/*e (estado del lanzador), R/r (portal)
+  function gate(c, mask) {
+    const st = srcSt(c.S, c.src);
+    for (const t of mask.split(',')) {
+      if (t === 'R' && !c.proj) return false; if (t === 'r' && c.proj) return false;
+      if (t[0] === '*' && t.length > 2) { const n = +t.slice(2); if (t[1] === 'E' && !(n in st)) return false; if (t[1] === 'e' && n in st) return false }
+    }
+    return true;
+  }
+  // ¿la máscara del efecto acepta a la entidad q?
+  function maskOk(c, q, m) {
+    const src = c.src, self = q.id === src.id, ally = team(q) === team(src), sum = src.owner ? src.owner : src.id;
+    let base = false, via = '';
+    for (const t of m) if (t.length === 1) {
+      if ((t === 'a' && ally) || (t === 'g' && ally && !self) || (t === 'A' && !ally)) { base = true; via = via || 'z' }
+      else if ((t === 'C' || t === 'c') && self) { base = true; via = 'C' }
+      else if (t === 'h' && src.owner === q.id) { base = true; via = 'C' }
+    }
+    if (!base) return false;
+    const st = c.st0[q.id] || stOf(q), F = [];
+    for (const t of m) {
+      if (t === 'T' && !c.tele.has(q.id)) return false;
+      if (via === 'z' && t === 'P' && q.owner !== sum) return false;
+      if (via === 'z' && t === 'p' && q.owner) return false;
+      if (t.length > 1 && t[0] !== '*') {
+        const n = +t.slice(1); if (!n) continue;
+        if (t[0] === 'F') F.push(n); else if (t[0] === 'f' && q.mid === n) return false;
+        else if (t[0] === 'E' && !(n in st)) return false; else if (t[0] === 'e' && n in st) return false;
+      }
+    }
+    return !F.length || F.includes(q.mid);
+  }
+  // cibles del efecto en su zona, más el lanzador (C) o su invocador (h) estén donde estén. c.only: solo esa entidad.
   function targets(c, e) {
-    const m = e[5].split(','), cells = inZone(c, e[6] || 'P1'), out = [];
-    if (!m.includes('A')) return out;
-    for (const f of c.S.foes) { if (f.hp <= 0 || !condOk(m, new Set(Object.keys(c.st0[f.id]).map(Number)))) continue; const z = cells.find(([x, y]) => x === f.x && y === f.y); if (z) out.push([f, z[2]]) }
+    const m = e[5].split(','), cells = inZone(c, e[6] || 'P1'), out = [], seen = new Set();
+    for (const q of ents(c.S)) {
+      if (c.only && q.id !== c.only) continue;
+      const p0 = !c.depth && c.p0[q.id] || q, z = cells.find(([x, y]) => x === p0.x && y === p0.y);
+      const free = (m.includes('C') || m.includes('c')) && q.id === c.src.id || m.includes('h') && q.id === c.src.owner;
+      if ((z || free) && maskOk(c, q, m) && !seen.has(q.id)) { seen.add(q.id); out.push([q, z ? z[2] : 0]) }
+    }
     return byOrder(c.from, out);
   }
+  const foes = L => L.filter(([q]) => q.id[0] === 'f');
   // orden del juego en las zonas: primero la cible más cercana al lanzador y, a igual distancia, en el sentido de las agujas del reloj
   const ang = (o, f) => { const a = Math.atan2(f.x - o.x, -(f.y - o.y)); return a < 0 ? a + 2 * Math.PI : a };
   const byOrder = (o, L) => L.sort(([p], [q]) => md(o, p) - md(o, q) || ang(o, p) - ang(o, q));
-  on([...Object.keys(DMG), ...Object.keys(STEAL), ...Object.keys(PHP), ...Object.keys(DCR.ERO), BEST].map(Number), (c, e) => {
+  // características del lanzador: tú (o la invocación que controlas) con tus buffs; otra invocación con las suyas y su combo
+  function atk(c, melee) {
+    const q = c.src;
+    if (q.id === 'h' || q.id === c.S.act) return stats(c.S, melee);
+    const a = cl(q.sa); a.pF = (a.pF || 0) + (q.combo || 0);
+    return { a, d: stats(c.S, melee).d };
+  }
+  on([...Object.keys(DMG), ...Object.keys(STEAL), ...Object.keys(PHP), ...Object.keys(DCR.ERO), BEST, BESTS].map(Number), (c, e) => {
     const [eid, lo, hi] = e, T = targets(c, e);
     if (!T.length) return;
     const r0 = c.R.int(lo, Math.max(lo, hi || lo)); // un solo jet para todas las cibles de la zona
     for (const [f, dz] of T) {
-      const melee = md(c.from, f) <= 1, { a, d } = stats(c.S, melee); d.eh = f.eh || 0;
-      const [el, dm] = roll(c.R, eid, lo, hi, a, d, c.crit, melee, c.g, c.bo, dz, r0);
-      damageFoe(c.S, f, dm, null, c.ev, el, c.crit); c.hitAny = true;
-      if (eid in STEAL) c.heal += Math.floor(dm / 2);
+      const melee = !c.proj && md(c.from, f) <= 1, { a, d: d1 } = atk(c, melee), foe = f.id[0] === 'f', d = foe ? d1 : DN(); d.eh = f.eh || 0;
+      let [el, dm] = roll(c.R, eid, lo, hi, a, d, c.crit, melee, c.g, c.bo, dz, r0);
+      if (c.proj) dm = Math.floor(dm * (100 + c.proj.bonus) / 100);
+      if (foe) damageFoe(c.S, f, dm, c.src.id === 'h' || c.src.id === c.S.act ? (c.depth ? 'sub' : null) : 'inv', c.ev, el, c.crit);
+      else hurtAlly(c.S, f, dm, c.ev, el, 'hit');
+      c.hitAny = true;
+      if (eid in STEAL || eid === BESTS) c.heal += Math.floor(dm / 2);
     }
   });
-  on([950], (c, e) => { for (const [f] of targets(c, e)) { f.st[e[3]] = e[4] || 1; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 1 }) } });
-  on([951], (c, e) => { for (const [f] of targets(c, e)) { delete f.st[e[3]]; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 0 }) } });
+  on([950], (c, e) => { for (const [f] of targets(c, e)) { stOf(f)[e[3]] = e[4] || 1; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 1 }) } });
+  on([951], (c, e) => { for (const [f] of targets(c, e)) { if (e[3] in stOf(f)) { delete f.st[e[3]]; c.ev.push({ k: 'state', to: f.id, id: e[3], on: 0 }) } } });
   // empujes de zona: primero la cible más alejada (así las de delante no chocan con las de detrás); atracciones, la más cercana
   on([5, 6], (c, e) => {
     const L = targets(c, e).map(([f, dz]) => [f, e[0], e[1], dz ? { x: c.x, y: c.y } : { x: c.from.x, y: c.from.y }]);
     L.sort((p, q) => (e[0] === 5 ? -1 : 1) * (md(p[0], p[3]) - md(q[0], q[3])));
     c.moves.push(...L);
   });
-  // teletransporte: a una casilla libre, o intercambio con la entidad que la ocupa (para todas las clases)
-  on([4], c => { if (!c.E.G.walk(c.x, c.y)) return; const o = foeAt(c.S, c.x, c.y); if (!ent(c.S)(c.x, c.y) || o) c.tp = { x: c.x, y: c.y, swap: o || null } });
+  // --- posición: teletransportes, intercambios y telefrag ---
+  // Mueve q a (x,y): si la casilla está ocupada, intercambia el sitio con quien la ocupa (telefrag: las dos entidades quedan
+  // marcadas para los efectos con máscara T de este lanzamiento, que les aplican el estado Telefrag con los datos del juego).
+  function setPos(S, q, x, y) { q.prev = { x: q.x, y: q.y }; q.x = x; q.y = y }
+  function place(c, q, x, y, why) {
+    const S = c.S; if (!c.E.G.walk(x, y) || (q.x === x && q.y === y)) return false;
+    const o = entAt(S, x, y), fx = q.x, fy = q.y;
+    setPos(S, q, x, y); c.ev.push({ k: 'tp', who: q.id, x, y, why });
+    if (o && o !== q) { setPos(S, o, fx, fy); c.ev.push({ k: 'tp', who: o.id, x: fx, y: fy, swap: 1 }); c.tele.add(q.id); c.tele.add(o.id); c.ev.push({ k: 'telefrag', a: q.id, b: o.id }) }
+    c.moved.add(q.id); if (o) c.moved.add(o.id);
+    return true;
+  }
+  // 4 teletransporte a la casilla objetivo · 8 intercambio con el objetivo · 1104 el lanzador salta al simétrico respecto al objetivo
+  // 1105 el objetivo salta al simétrico respecto al lanzador · 1106 los objetivos saltan al simétrico respecto al centro de la zona
+  // 1100 vuelven a su posición anterior
+  on([4], c => { place(c, c.src, c.x, c.y) });
+  on([8], (c, e) => { for (const [q] of targets(c, e)) if (q !== c.src) place(c, c.src, q.x, q.y) });
+  on([1104], (c, e) => { for (const [q] of targets(c, e)) if (q !== c.src) place(c, c.src, 2 * q.x - c.src.x, 2 * q.y - c.src.y) });
+  on([1105], (c, e) => { for (const [q] of targets(c, e)) if (q !== c.src) place(c, q, 2 * c.src.x - q.x, 2 * c.src.y - q.y) });
+  on([1106], (c, e) => { for (const [q] of targets(c, e)) place(c, q, 2 * c.x - q.x, 2 * c.y - q.y) });
+  on([1100], (c, e) => {
+    const L = targets(c, e).map(([q]) => q).filter(q => q.prev && (q.prev.x !== q.x || q.prev.y !== q.y)), go = new Set(L.map(q => q.id)), mv = [];
+    for (const q of L) { const o = entAt(c.S, q.prev.x, q.prev.y); if (!o || go.has(o.id)) mv.push([q, q.prev.x, q.prev.y]); else place(c, q, q.prev.x, q.prev.y) }
+    for (const [q, x, y] of mv) { setPos(c.S, q, x, y); c.moved.add(q.id); c.ev.push({ k: 'tp', who: q.id, x, y }) } // todos a la vez
+  });
   on(Object.keys(MARK).map(Number), (c, e) => {
-    const [eid, lo, hi, , dur, , zs = 'P1'] = e, sp = c.E.data.sp[lo]; if (!sp) return;
+    const [eid, lo, hi, , dur, mask, zs = 'P1'] = e, sp = c.E.data.sp[lo]; if (!sp) return;
+    // si exige un estado en el objetivo (E/e), solo se pone cuando la entidad de la casilla lo cumple
+    const m = (mask || '').split(','); if (m.some(t => /^[Ee]\d/.test(t))) { const q = entAt(c.S, c.x, c.y); if (!q || !maskOk(c, q, m)) return }
     const mk = { k: MARK[eid], sid: lo, gr: hi, n: sp.n, cells: inZone(c, zs), cx: c.x, cy: c.y, left: eid === 400 ? -1 : Math.max(1, dur || 1) };
     c.S.marks.push(mk); c.ev.push({ k: 'mark', kind: mk.k, n: sp.n });
   });
   on([...SUMM], (c, e) => {
     const S = c.S, E = c.E, mo = E.data.inv[e[1]]; if (!mo) return;
     const lib = libre(S); let p0 = lib(c.x, c.y) && E.G.walk(c.x, c.y) ? { x: c.x, y: c.y } : null;
-    if (!p0) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const q = { x: c.from.x + dx, y: c.from.y + dy }; if (E.G.walk(q.x, q.y) && lib(q.x, q.y)) { p0 = q; break } }
+    // solo si se lanza sobre uno mismo se busca una casilla libre al lado; sobre una casilla ocupada no invoca (como en el juego)
+    if (!p0 && c.x === c.from.x && c.y === c.from.y) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const q = { x: c.from.x + dx, y: c.from.y + dy }; if (E.G.walk(q.x, q.y) && lib(q.x, q.y)) { p0 = q; break } }
     if (!p0) { c.ev.push({ k: 'nosum', why: 'casilla' }); return }
     const sa = invStats(mo, e[2], stats(S, true).a);
     if (sa.slot && S.inv.filter(q => q.hp > 0 && q.slot).length >= E.maxInv) { c.ev.push({ k: 'nosum', why: 'limite', max: E.maxInv }); return }
-    const q = { id: 'i' + (++S.nInv), mid: e[1], n: mo.n, x: p0.x, y: p0.y, sa, hp: sa.hp, slot: !!sa.slot };
-    S.inv.push(q); c.ev.push({ k: 'summon', to: q.id, n: mo.n, hp: sa.hp, x: p0.x, y: p0.y });
+    const q = { id: 'i' + (++S.nInv), mid: e[1], n: mo.n, x: p0.x, y: p0.y, sa, hp: sa.hp, slot: !!sa.slot, owner: 'h', gr: e[2] || 1, st: {}, combo: 0 };
+    if (isBomb(q)) { q.bomb = 1; q.st[COMBO0] = -1 } else if (!sa.pm) q.fixed = 1; // las torretas (y otras invocaciones fijas) no se mueven
+    S.inv.push(q); c.ev.push({ k: 'summon', to: q.id, n: mo.n, hp: sa.hp, x: p0.x, y: p0.y, bomb: q.bomb || 0 });
   });
   on(Object.keys(SHL).map(Number), (c, e) => {
     const [eid, lo, hi, , dur, mask] = e;
@@ -213,6 +324,161 @@
     if (v > 0) { c.S.shs.push({ v, left: Math.max(1, dur || 1) }); c.ev.push({ k: 'shield', to: 'h', v }) }
   });
   on([1026], c => { c.actG = true });
+  // PA inmediatos al lanzador (Detonador y Estopín los devuelven justo antes de la explosión)
+  // (una sola vez por lanzamiento: el juego lo pone a la vez en el hechizo y en su subhechizo de «antes de la explosión»)
+  on([120], (c, e) => { if (c.once.ap) return; for (const [q] of targets(c, e)) if (q.id === 'h' && !c.S.act || q.id === c.S.act) { c.once.ap = 1; c.S.pa += e[1]; c.ev.push({ k: 'ap', to: q.id, v: e[1] }) } });
+  on([141], (c, e) => { for (const [q] of targets(c, e)) if (q.id !== 'h') { q.hp = 0; c.ev.push({ k: 'gone', to: q.id }) } });
+  // combo de una bomba: % de daño de su explosión (el grado n del hechizo Combo da 20·n %)
+  on([1027], (c, e) => { for (const [q] of targets(c, e)) if (q.bomb) { q.combo = Math.max(q.combo || 0, e[1]); c.ev.push({ k: 'combo', to: q.id, v: q.combo }) } });
+  on([1009], (c, e) => { for (const [q] of targets(c, e)) if (q.bomb) explode(c, q) });
+  // subhechizos: 1160/2160/2960 el lanzador lo lanza sobre el objetivo; 792/1017/1019 el objetivo lo lanza sobre sí mismo;
+  // 2794 el objetivo lo lanza sobre la casilla del lanzamiento (torretas activadas por el Steamer)
+  on([1160, 2160, 2960, 792, 1017, 1019, 2794], (c, e) => {
+    if (c.depth >= 6) return;
+    const g = subG(c.E.data, e[1], e[2]); if (!g) return;
+    for (const [q] of targets(c, e)) {
+      if (e[0] === 792 || e[0] === 1017 || e[0] === 1019) sub(c, q, q.x, q.y, g, e[1]);
+      else if (e[0] === 2794) sub(c, q, c.x, c.y, g, e[1]);
+      else sub(c, c.src, q.x, q.y, g, e[1]);
+    }
+  });
+  // --- portales (Selotrop) ---
+  // 1181 pone un portal (máximo 4: el quinto quita el más antiguo) · 1182 lo activa · 1183 lo desactiva (duración del efecto)
+  on([1181], (c, e) => {
+    const S = c.S; if (!c.E.G.walk(c.x, c.y)) return;
+    S.portals = S.portals.filter(p => p.x !== c.x || p.y !== c.y);
+    S.portals.push({ x: c.x, y: c.y, off: 0, n: ++S.nPortal, b: e[1] || 0 });
+    while (S.portals.length > PORTAL_MAX) S.portals.shift();
+    c.ev.push({ k: 'portal', x: c.x, y: c.y, on: 1 });
+  });
+  on([1182], (c, e) => { for (const [x, y] of inZone(c, e[6] || 'P1')) for (const p of c.S.portals) if (p.x === x && p.y === y) { p.off = 0; c.ev.push({ k: 'portal', x, y, on: 1 }) } });
+  on([1183], (c, e) => { for (const [x, y] of inZone(c, e[6] || 'P1')) for (const p of c.S.portals) if (p.x === x && p.y === y) { p.off = Math.max(1, e[4] || 1); c.ev.push({ k: 'portal', x, y, on: 0 }) } });
+  // --- runas (Hipermago): 2022 pone una runa con su hechizo; 2023 activa las runas de la zona (lanza su hechizo y la consume)
+  on([2022], (c, e) => {
+    const sp = c.E.data.sp[e[1]]; if (!sp || !c.E.G.walk(c.x, c.y)) return;
+    c.S.marks = c.S.marks.filter(m => !(m.k === 'runa' && m.cx === c.x && m.cy === c.y));
+    c.S.marks.push({ k: 'runa', sid: e[1], gr: e[2], n: sp.n, cells: [[c.x, c.y, 0]], cx: c.x, cy: c.y, left: e[4] > 0 ? e[4] : -1 });
+    c.ev.push({ k: 'mark', kind: 'runa', n: sp.n, x: c.x, y: c.y });
+  });
+  on([2023], (c, e) => {
+    const cells = inZone(c, e[6] || 'P1');
+    for (const mk of [...c.S.marks]) if (mk.k === 'runa' && cells.some(([x, y]) => x === mk.cx && y === mk.cy)) {
+      c.S.marks.splice(c.S.marks.indexOf(mk), 1); c.ev.push({ k: 'rune', n: mk.n, x: mk.cx, y: mk.cy });
+      const g = subG(c.E.data, mk.sid, mk.gr); if (g) sub(c, c.src, mk.cx, mk.cy, g, mk.sid);
+    }
+  });
+  // --- glifo aura (Feca): sigue a la entidad sobre la que se pone y aplica su hechizo a quien esté dentro al empezar su turno
+  on([1091], (c, e) => {
+    const sp = c.E.data.sp[e[1]]; if (!sp) return;
+    const on2 = entAt(c.S, c.x, c.y), zs = e[6] || 'P1';
+    c.S.marks = c.S.marks.filter(m => !(m.k === 'aura' && m.sid === e[1]));
+    const mk = { k: 'aura', sid: e[1], gr: e[2], n: sp.n, zs, cx: c.x, cy: c.y, follow: on2 ? on2.id : null, left: Math.max(1, e[4] || 1), cells: [] };
+    auraCells(c.E, c.S, mk); c.S.marks.push(mk); c.ev.push({ k: 'mark', kind: 'aura', n: sp.n });
+    for (const q of ents(c.S)) if (mk.cells.some(([x, y]) => x === q.x && y === q.y)) auraHit(c, mk, q);
+  });
+
+  // --- contexto de un lanzamiento y ejecución de una lista de efectos ---
+  function ctx(E, S, R, src, x, y, o) {
+    const st0 = {}, p0 = {}; for (const q of ents(S)) { st0[q.id] = { ...stOf(q) }; p0[q.id] = { x: q.x, y: q.y } }
+    return { E, S, R, src, x, y, from: { x: src.x, y: src.y }, g: o.g || { e: [], c: [] }, crit: !!o.crit, bo: o.bo || 0, ev: o.ev || [], moves: [], heal: 0, actG: false, hitAny: false,
+      st0, p0, tele: o.tele || new Set(), moved: o.moved || new Set(), boom: o.boom || new Set(), once: o.once || {}, proj: o.proj || null, depth: o.depth || 0, only: o.only || null };
+  }
+  function run(c, ef) {
+    for (const e of ef) { if (e[7] || !gate(c, e[5] || '')) continue; const h = HANDLERS[e[0]]; if (h) h(c, e); if (FX[e[0]] && e[4] && c.depth) buffEff(c, e) }
+    const { E, S } = c;
+    for (const [f, eid, n, org] of c.moves) {
+      if (f.hp <= 0) continue;
+      const r = DCM.push(E.G, f, org.x, org.y, n, eid === 5, libre(S)), at = { x: f.x, y: f.y };
+      if (r.moved) { setPos(S, f, r.x, r.y); c.moved.add(f.id); c.ev.push({ k: 'push', to: f.id, from: at, x: f.x, y: f.y, moved: r.moved, pull: eid === 6 }) }
+      if (r.rest > 0) {
+        const pd = DCM.pushDamage(E.lvl, stats(S, true).a.pd, S.pr, r.rest), other = ents(S).find(q => q !== f && q.x === r.bx && q.y === r.by);
+        if (f.id[0] === 'f') damageFoe(S, f, pd.main, 'push', c.ev, null); else hurtAlly(S, f, pd.main, c.ev, null, 'push');
+        c.ev.push({ k: 'collide', to: f.id, v: pd.main, with: other ? other.id : 'obst' });
+        if (other && pd.hit > 0) { if (other.id[0] === 'f') damageFoe(S, other, pd.hit, 'push', c.ev, null); else hurtAlly(S, other, pd.hit, c.ev, null, 'push') }
+      }
+    }
+    c.moves = [];
+    if (c.heal > 0) {
+      const w = c.src.id === 'h' ? S.hero : c.src, mx = w.id === 'h' ? S.hero.hpMax : w.sa.hp, h0 = w.hp;
+      w.hp = Math.min(mx, h0 + c.heal); c.ev.push({ k: 'heal', to: w.id, v: w.hp - h0, want: c.heal }); c.heal = 0;
+    }
+  }
+  // lanza el hechizo g (subhechizo) desde src centrado en (x,y); only: solo afecta a esa entidad
+  function sub(c, src, x, y, g, sid, only) {
+    const c2 = ctx(c.E, c.S, c.R, src, x, y, { g, ev: c.ev, tele: c.tele, moved: c.moved, boom: c.boom, once: c.once, proj: c.proj, depth: c.depth + 1, only: only || null }); c2.sid = sid;
+    run(c2, g.e); c.hitAny = c.hitAny || c2.hitAny;
+  }
+  // efecto con duración de un subhechizo sobre ti (o debuff a los muñecos): se suma a los buffs como en el lanzamiento normal
+  function buffEff(c, e) {
+    const T = targets(c, e), me2 = T.some(([q]) => q.id === 'h'), foe = T.some(([q]) => q.id[0] === 'f');
+    if (!me2 && !foe) return;
+    const b = buffsOf({ e: [[e[0], e[1], e[2], e[3], e[4], me2 && foe ? 'C,A' : me2 ? 'C' : 'A', 'P1', 0]] });
+    if (!hasB(b)) return;
+    if (b.self.length || b.foe.length || b.boost.length) c.S.buffs.push({ b, left: b.dur, n: (c.E.data.sp[c.sid] || {}).n || 'Efecto', sid: 'sub' });
+  }
+  // --- bombas: explosión en cadena y muros ---
+  // Al activar una bomba explotan también las bombas a 2 casillas o menos y las del mismo tipo unidas por un muro
+  // (la cadena del juego, hechizos 13457…); cada una lanza su explosión con sus características y su combo y desaparece.
+  function explode(c, q) {
+    if (c.boom.has(q.id) || q.hp <= 0) return;
+    const S = c.S, chain = [q]; c.boom.add(q.id);
+    for (let i = 0; i < chain.length; i++) {
+      const b = chain[i];
+      for (const o of S.inv) if (o.bomb && o.hp > 0 && !c.boom.has(o.id) && o.owner === b.owner && (md(o, b) <= 2 || S.walls.some(w => (w.a === b.id && w.b === o.id) || (w.b === b.id && w.a === o.id)))) { c.boom.add(o.id); chain.push(o) }
+    }
+    for (const b of chain) {
+      c.ev.push({ k: 'boom', to: b.id, combo: b.combo || 0, x: b.x, y: b.y });
+      const g = subG(c.E.data, BOMB[b.mid].exp, b.gr); if (g) sub(c, b, b.x, b.y, g, BOMB[b.mid].exp);
+      if (b.hp > 0) { b.hp = 0; c.ev.push({ k: 'gone', to: b.id }) }
+    }
+  }
+  // muros: entre dos bombas del mismo tipo y del mismo dueño, en la misma fila o columna, a 2–7 casillas, si todas las
+  // casillas de en medio son caminables (supuesto S19)
+  function calcWalls(E, S) {
+    const B = S.inv.filter(q => q.bomb && q.hp > 0), W = [];
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      const p = B[i], q = B[j], d = md(p, q);
+      if (p.mid !== q.mid || p.owner !== q.owner || (p.x !== q.x && p.y !== q.y) || d < 2 || d > WALL_MAX) continue;
+      const ux = Math.sign(q.x - p.x), uy = Math.sign(q.y - p.y), cells = [];
+      let ok = true; for (let k = 1; k < d; k++) { const x = p.x + ux * k, y = p.y + uy * k; if (!E.G.walk(x, y)) { ok = false; break } cells.push([x, y]) }
+      if (ok) W.push({ mid: p.mid, a: p.id, b: q.id, cells });
+    }
+    return W;
+  }
+  // golpe de muro a una entidad (una vez por turno y muro, salvo al empezar su turno dentro)
+  function wallHit(c, w, q, force) {
+    const k = w.a + '|' + w.b + '|' + q.id, S = c.S;
+    if (!force && S.wallHit[k] === S.turn) return; S.wallHit[k] = S.turn;
+    const b = byId(S, w.a), g = b && subG(c.E.data, BOMB[w.mid].wall, b.gr); if (!g) return;
+    c.ev.push({ k: 'wall', to: q.id, mid: w.mid });
+    sub(c, b, q.x, q.y, g, BOMB[w.mid].wall, q.id);
+  }
+  // rehace los muros y golpea a quien quede dentro de un muro nuevo o haya entrado en uno
+  function walls(c) {
+    const S = c.S, old = new Set(S.walls.flatMap(w => w.cells.map(([x, y]) => w.a + w.b + ':' + x + ',' + y)));
+    S.walls = calcWalls(c.E, S);
+    for (const w of S.walls) for (const [x, y] of w.cells) {
+      const q = entAt(S, x, y); if (!q || q.bomb) continue;
+      if (!old.has(w.a + w.b + ':' + x + ',' + y) || c.moved.has(q.id)) wallHit(c, w, q);
+    }
+  }
+  // --- glifos aura ---
+  function auraCells(E, S, mk) {
+    const f = mk.follow && byId(S, mk.follow); if (f && f.hp > 0) { mk.cx = f.x; mk.cy = f.y }
+    mk.cells = DCM.zone(mk.zs, mk.cx, mk.cy, mk.cx, mk.cy - 1, E.G);
+  }
+  function auraHit(c, mk, q) { const g = subG(c.E.data, mk.sid, mk.gr); if (g) sub(c, c.S.hero, mk.cx, mk.cy, g, mk.sid, q.id) }
+  // --- portales: red y proyección ---
+  // Desde el portal de entrada se va al portal activo más cercano, de ahí al siguiente más cercano… y se sale por el último
+  // (a igual distancia, el más antiguo). Bonus de daño y curas: valor del portal (2 %) × casillas recorridas entre portales (S17).
+  const portalAt = (S, x, y) => S.portals.find(p => p.x === x && p.y === y && p.off <= 0);
+  function network(S, p0) {
+    const act = S.portals.filter(p => p.off <= 0); if (act.length < 2 || !act.includes(p0)) return null;
+    const path = [p0], rest = act.filter(p => p !== p0); let dist = 0;
+    while (rest.length) { const cur = path[path.length - 1]; rest.sort((a, b) => md(cur, a) - md(cur, b) || a.n - b.n); const nx = rest.shift(); dist += md(cur, nx); path.push(nx) }
+    return { path, exit: path[path.length - 1], prev: path[path.length - 2], dist, bonus: (p0.b || 0) * dist };
+  }
+  const hasPortalFx = g => g.e.some(e => e[0] === 1181 || e[0] === 1182 || e[0] === 1183);
 
   // activa el hechizo de un glifo o trampa: centrado en la marca, o solo sobre «only» (glifo al empezar el turno de alguien)
   function trigger(E, S, mk, only, R, ev) {
@@ -233,56 +499,66 @@
   function traps(E, S, R, ev) {
     for (const mk of [...S.marks]) if (mk.k === 'trampa' && S.foes.some(f => f.hp > 0 && mk.cells.some(([x, y]) => x === f.x && y === f.y))) { S.marks.splice(S.marks.indexOf(mk), 1); trigger(E, S, mk, null, R, ev) }
   }
-  function deaths(S, ev) { for (const f of S.foes) if (f.hp <= 0 && !f.dead) { f.dead = 1; ev.push({ k: 'dead', to: f.id }) } }
+  function deaths(S, ev) {
+    for (const f of S.foes) if (f.hp <= 0 && !f.dead) { f.dead = 1; ev.push({ k: 'dead', to: f.id }) }
+    for (const q of S.inv) if (q.hp <= 0 && !q.dead) { q.dead = 1; ev.push({ k: 'dead', to: q.id }) }
+  }
 
   // --- acciones ---
-  function move(E, S, x, y) {
-    const p = pathTo(E, S, x, y); if (!p) return { ok: false, why: 'pm', ev: [] };
+  // Al pisar un portal activo (con otro activo en el terreno) se sale por el portal de salida de la red: el movimiento
+  // se corta ahí y los dos portales usados quedan desactivados hasta el final del turno.
+  function move(E, S, x, y, R) {
+    let p = pathTo(E, S, x, y); if (!p) return { ok: false, why: 'pm', ev: [] };
     const w = me(S), ev = [], lost = { pm: 0, pa: 0 };
+    let cut = null;
+    for (let k = 0; k < p.length; k++) { const pt = portalAt(S, p[k].x, p[k].y), nw = pt && network(S, pt); if (nw) { cut = nw; p = p.slice(0, k + 1); break } }
     let pm = S.pm, pa = S.pa, at = { x: w.x, y: w.y }; const from = at;
     for (const c of p) {
       const tk = tackleAt(E, S, at.x, at.y), esc = S.act ? 0 : S.hero.esc, pm2 = afterTackle(pm, esc, tk), pa2 = afterTackle(pa, esc, tk);
       lost.pm += pm - pm2; lost.pa += pa - pa2; pm = pm2 - 1; pa = pa2; at = c;
     }
-    w.x = at.x; w.y = at.y; S.pm = pm; S.pa = pa;
+    setPos(S, w, at.x, at.y); S.pm = pm; S.pa = pa;
     ev.push({ k: 'move', who: w.id, fx: from.x, fy: from.y, path: p.map(c => ({ x: c.x, y: c.y })), lostPm: lost.pm, lostPa: lost.pa });
+    const c = ctx(E, S, R || seeded(S), w, at.x, at.y, { ev });
+    for (const q of p) for (const wl of S.walls) if (wl.cells.some(([cx, cy]) => cx === q.x && cy === q.y)) wallHit(c, wl, w);
+    if (cut && !entAt(S, cut.exit.x, cut.exit.y)) {
+      setPos(S, w, cut.exit.x, cut.exit.y); cut.path[0].off = Math.max(cut.path[0].off, 1); cut.exit.off = Math.max(cut.exit.off, 1);
+      ev.push({ k: 'tp', who: w.id, x: w.x, y: w.y, portal: 1 });
+      c.moved.add(w.id); walls(c);
+    }
+    traps(E, S, c.R, ev); deaths(S, ev);
     return { ok: true, ev };
   }
   function cast(E, S, i, x, y, R) {
     const L = spells(E, S), o = L[i]; if (!o || o.sep) return { ok: false, why: 'sep', ev: [] };
     const w0 = why(E, S, o); if (w0) return { ok: false, why: w0, ev: [] };
-    const from = { x: me(S).x, y: me(S).y };
+    const src = me(S), from = { x: src.x, y: src.y };
     if (o.self) { x = from.x; y = from.y }
     const w1 = whyAt(E, S, o, x, y); if (w1) return { ok: false, why: w1, ev: [] };
-    const g = o.g, sid = o.s.id, main = foeAt(S, x, y);
+    const g = o.g, sid = o.s.id, main = foeAt(S, x, y), cost = apCost(E, S, o);
     if (main) { const k = sid + '|' + main.i; S.usedT[k] = (S.usedT[k] || 0) + 1 }
     const a = stats(S, true).a, p = Math.min(100, Math.max(0, g.cc + (g.cc > 0 ? a.cc : 0))) / 100, crit = R.chance(p), ef = crit && g.c.length ? g.c : g.e;
-    S.pa -= g.ap; S.used[sid] = (S.used[sid] || 0) + 1; if (g.int > 0) S.cd[sid] = g.int; if (E.pairOf[sid] && !S.lock.includes(E.pairOf[sid])) S.lock.push(E.pairOf[sid]);
-    const c = { E, S, R, g, o, x, y, from, crit, bo: boostOf(S, sid), ev: [], moves: [], heal: 0, tp: null, actG: false, hitAny: false, st0: {} };
-    for (const f of S.foes) c.st0[f.id] = { ...f.st };
+    S.pa -= cost; S.used[sid] = (S.used[sid] || 0) + 1; if (g.int > 0) S.cd[sid] = g.int; if (E.pairOf[sid] && !S.lock.includes(E.pairOf[sid])) S.lock.push(E.pairOf[sid]);
+    // proyección a través de un portal: el hechizo sale por el portal de salida y se aplica ahí, con su bonus
+    let proj = null;
+    if (!o.self && !hasPortalFx(g)) { const pt = portalAt(S, x, y), nw = pt && network(S, pt); if (nw) proj = nw }
+    const cx = proj ? proj.exit.x : x, cy = proj ? proj.exit.y : y;
+    const c = ctx(E, S, R, src, cx, cy, { g, crit, bo: boostOf(S, sid), proj });
+    c.o = o; if (proj) c.from = { x: proj.prev.x, y: proj.prev.y };
     const z = ef.find(e => !e[7] && (isDmg(e[0]) || e[0] === 5 || e[0] === 6));
     let el0 = null; for (const e of ef) { if (e[0] in DMG) { el0 = DMG[e[0]]; break } if (e[0] in STEAL) { el0 = STEAL[e[0]]; break } }
-    c.ev.push({ k: 'cast', who: me(S).id, sid, n: o.s.n, crit, x, y, cells: z ? DCM.zone(z[6] || 'P1', x, y, from.x, from.y, E.G).map(q => [q[0], q[1]]) : [], el: el0 });
-    for (const e of ef) { if (e[7]) continue; const h = HANDLERS[e[0]]; if (h) h(c, e) }
-    for (const [f, eid, n, org] of c.moves) {
-      const r = DCM.push(E.G, f, org.x, org.y, n, eid === 5, libre(S)), at = { x: f.x, y: f.y };
-      f.x = r.x; f.y = r.y;
-      if (r.moved) c.ev.push({ k: 'push', to: f.id, from: at, x: f.x, y: f.y, moved: r.moved, pull: eid === 6 });
-      if (r.rest > 0) {
-        const pd = DCM.pushDamage(E.lvl, stats(S, true).a.pd, S.pr, r.rest), other = S.foes.find(q => q !== f && q.hp > 0 && q.x === r.bx && q.y === r.by);
-        damageFoe(S, f, pd.main, 'push', c.ev, null); c.ev.push({ k: 'collide', to: f.id, v: pd.main, with: other ? other.id : 'obst' });
-        if (other && pd.hit > 0) damageFoe(S, other, pd.hit, 'push', c.ev, null);
-      }
+    c.ev.push({ k: 'cast', who: src.id, sid, n: o.s.n, crit, x, y, cells: z ? DCM.zone(z[6] || 'P1', cx, cy, c.from.x, c.from.y, E.G).map(q => [q[0], q[1]]) : [], el: el0 });
+    if (proj) c.ev.push({ k: 'proj', path: proj.path.map(q => [q.x, q.y]), bonus: proj.bonus });
+    run(c, ef);
+    if (proj) { // daños y curas finales del lanzador +2 % por proyección (3 turnos, acumulable 10 veces)
+      const pe = (E.L.find(q => q && q.g && q.g.e.some(e => e[0] === 1181)) || {}).g, v = pe ? (pe.e.find(e => e[0] === 1171) || [0, 2])[1] : 2;
+      if (S.buffs.filter(f => f.sid === 'portal').length < PORTAL_STACK) S.buffs.push({ b: { self: [['pF', v, '% daños finales (portal)']], foe: [], ap: 0, boost: [], dur: 3 }, left: 3, n: 'Portal', sid: 'portal' });
     }
-    if (c.heal > 0) { const w = me(S), mx = S.act ? w.sa.hp : S.hero.hpMax, h0 = w.hp; w.hp = Math.min(mx, h0 + c.heal); c.ev.push({ k: 'heal', to: w.id, v: w.hp - h0, want: c.heal }) }
-    if (c.tp) {
-      const w = me(S), o = c.tp.swap, fx = w.x, fy = w.y; w.x = c.tp.x; w.y = c.tp.y; c.ev.push({ k: 'tp', who: w.id, x: w.x, y: w.y });
-      if (o) { o.x = fx; o.y = fy; c.ev.push({ k: 'tp', who: o.id, x: fx, y: fy, swap: 1 }) }
-    }
-    if (c.actG) for (const mk of S.marks) if (mk.k === 'glifo') for (const f of S.foes) if (f.hp > 0 && mk.cells.some(([cx, cy]) => cx === f.x && cy === f.y)) trigger(E, S, mk, f, R, c.ev);
-    traps(E, S, R, c.ev);
+    if (c.actG) for (const mk of S.marks) if (mk.k === 'glifo') for (const f of S.foes) if (f.hp > 0 && mk.cells.some(([gx, gy]) => gx === f.x && gy === f.y)) trigger(E, S, mk, f, R, c.ev);
+    for (const mk of S.marks) if (mk.k === 'aura') auraCells(E, S, mk);
+    walls(c); traps(E, S, R, c.ev);
     const b = o.b;
-    if (b && hasB(b) && !(E.states || []).includes(sid)) {
+    if (b && hasB(b) && !(E.states || []).includes(sid) && !g.e.some(e => e[0] === 1181)) {
       if (b.self.length || b.foe.length || b.boost.length) S.buffs.push({ b, left: b.dur, n: o.s.n, sid });
       if (b.ap) S.pa += b.ap;
       c.ev.push({ k: 'buff', sid, n: o.s.n, b, dur: b.dur });
@@ -290,18 +566,20 @@
     deaths(S, c.ev);
     return { ok: true, ev: c.ev, crit };
   }
-  // turno de una invocación no controlada: se acerca al muñeco vivo más cercano y lanza sus hechizos de más daño por PA
+  // turno de una invocación no controlada (y de las torretas): se acerca al muñeco vivo más cercano (si puede moverse) y lanza
+  // sus hechizos de más daño por PA, con todos sus efectos (subhechizos incluidos)
   function invAI(E, S, q, R, ev) {
     const live = S.foes.filter(f => f.hp > 0); if (!live.length) return;
     const tg = live.slice().sort((p2, r2) => md(q, p2) - md(q, r2))[0];
-    const sl = invSpells(E.data, E.data.inv[q.mid], E.lvl), sp = sl.filter(o => o.g.ap > 0 && o.g.e.some(e => isDmg(e[0]))), rr = o => Math.max(1, o.g.r[1]);
+    const sl = invSpells(E.data, E.data.inv[q.mid], E.lvl), hits = g => g.e.some(e => isDmg(e[0]) || ((e[0] === 1160 || e[0] === 792) && (subG(E.data, e[1], e[2]) || { e: [] }).e.some(x => isDmg(x[0]))));
+    const sp = sl.filter(o => o.g.ap > 0 && hits(o.g)), rr = o => Math.max(1, o.g.r[1]);
     const need = sp.length ? Math.max(...sp.map(rr)) : 1;
-    if (md(q, tg) > need) {
+    if (md(q, tg) > need && q.sa.pm > 0) {
       const R2 = DCM.reach(E.G, q, q.sa.pm, libre(S)); let best = null, bs = (md(q, tg) - need) * 100;
       for (const [k, d] of R2) { const [cx, cy] = k.split(',').map(Number), sc = Math.max(0, md({ x: cx, y: cy }, tg) - need) * 100 + d; if (sc < bs) { best = [cx, cy]; bs = sc } }
-      if (best) { const p = DCM.path(E.G, q, { x: best[0], y: best[1] }, libre(S), q.sa.pm); q.x = best[0]; q.y = best[1]; ev.push({ k: 'move', who: q.id, path: p || [{ x: q.x, y: q.y }], lostPm: 0, lostPa: 0 }) }
+      if (best) { const p = DCM.path(E.G, q, { x: best[0], y: best[1] }, libre(S), q.sa.pm); setPos(S, q, best[0], best[1]); ev.push({ k: 'move', who: q.id, path: p || [{ x: q.x, y: q.y }], lostPm: 0, lostPa: 0 }) }
     }
-    const d0 = stats(S, true).d, Ls = sp.map(o => ({ o, e: dmgG(o.g, q.sa, d0, true, 0, 0) })).filter(x => x.e > 0).sort((x, y) => y.e / y.o.g.ap - x.e / x.o.g.ap);
+    const d0 = stats(S, true).d, Ls = sp.map(o => ({ o, e: Math.max(1, dmgG(o.g, q.sa, d0, true, 0, 0)) })).sort((x, y) => y.e / y.o.g.ap - x.e / x.o.g.ap);
     let ap = q.sa.ap; const used = {};
     for (const x of Ls) {
       const g = x.o.g, lim = Math.min(g.mpt || 99, g.int > 0 ? 1 : 99);
@@ -309,10 +587,7 @@
         ap -= g.ap; used[x.o.s.id] = (used[x.o.s.id] || 0) + 1;
         const crit = R.chance((g.cc || 0) / 100), ef = crit && g.c.length ? g.c : g.e;
         ev.push({ k: 'cast', who: q.id, sid: x.o.s.id, n: x.o.s.n, crit, x: tg.x, y: tg.y, cells: [[tg.x, tg.y]], el: null });
-        for (const e of ef) {
-          const [eid, lo, hi, , , mask, , delay] = e; if (delay || !isDmg(eid) || !mask.split(',').includes('A')) continue;
-          const d = stats(S, true).d; d.eh = tg.eh || 0; const [el, dm] = roll(R, eid, lo, hi, q.sa, d, crit, md(q, tg) <= 1, g, 0, 0); damageFoe(S, tg, dm, 'inv', ev, el, crit);
-        }
+        const c = ctx(E, S, R, q, tg.x, tg.y, { g, crit, ev }); run(c, ef);
       }
     }
   }
@@ -321,34 +596,55 @@
     S.act = q.id; S.pa = q.sa.ap; S.pm = q.sa.pm; S.used = {}; S.usedT = {};
     ev.push({ k: 'turn', who: q.id, ctl: 1 });
   }
-  // máquina de turnos: tu turno (y el de tus invocaciones controladas) → invocaciones no controladas → cada muñeco
-  // (inicio de su turno: glifos; el poutch no actúa y pasa) → fin de la ronda (duraciones y recargas) → tu turno
+  // máquina de turnos: tu turno (y el de tus invocaciones controladas) → invocaciones no controladas y fijas (torretas) →
+  // cada muñeco (inicio de su turno: glifos, glifos aura y muros; el poutch no actúa y pasa) → fin de la ronda (duraciones,
+  // recargas, portales) → tu turno (glifos aura, y tus bombas ganan combo: Encendimiento)
+  const plays = (E, q) => q.hp > 0 && !q.bomb && (E.ctl && !q.fixed);
   function end(E, S, R) {
     const ev = [];
-    const alive = S.inv.filter(q => q.hp > 0), nx = S.act ? alive.findIndex(q => q.id === S.act) + 1 : 0;
-    if (E.ctl && nx < alive.length) { ctl(E, S, alive[nx], ev); return { ok: true, ev } }
+    const alive = S.inv.filter(q => plays(E, q)), nx = S.act ? alive.findIndex(q => q.id === S.act) + 1 : 0;
+    if (nx < alive.length) { ctl(E, S, alive[nx], ev); return { ok: true, ev } }
     if (S.act) { S.act = null; S.heroPos = null }
-    if (!E.ctl) for (const q of S.inv) if (q.hp > 0) { ev.push({ k: 'turn', who: q.id }); invAI(E, S, q, R, ev); deaths(S, ev) }
+    delete S.hero.st[TURN_ST];
+    for (const q of S.inv) if (q.hp > 0 && !q.bomb && (!E.ctl || q.fixed)) { ev.push({ k: 'turn', who: q.id }); invAI(E, S, q, R, ev); deaths(S, ev) }
     for (const f of S.foes) {
       if (f.hp <= 0) continue;
       ev.push({ k: 'turn', who: f.id });
       for (const mk of S.marks) if (mk.k === 'glifo' && mk.cells.some(([x, y]) => x === f.x && y === f.y)) trigger(E, S, mk, f, R, ev);
+      startTurn(E, S, R, f, ev);
       deaths(S, ev);
       if (f.hp > 0) ev.push({ k: 'pass', who: f.id });
     }
     S.marks = S.marks.filter(mk => mk.left < 0 || --mk.left > 0); S.shs = S.shs.filter(q => --q.left > 0);
+    for (const p of S.portals) if (p.off > 0) p.off--;
     S.turns.push(S.dT); ev.push({ k: 'round', n: S.turn, v: S.dT });
     S.buffs = S.buffs.filter(f => f.left < 0 || --f.left > 0);
     for (const k in S.cd) if (S.cd[k] > 0) S.cd[k]--;
-    for (const f of S.foes) for (const k of Object.keys(f.st)) { const l = f.st[k]; if (l > 0) { if (l <= 1) delete f.st[k]; else f.st[k] = l - 1 } }
+    for (const q of [S.hero, ...S.inv, ...S.foes]) for (const k of Object.keys(stOf(q))) { const l = q.st[k]; if (l > 0) { if (l <= 1) delete q.st[k]; else q.st[k] = l - 1 } }
     S.turn++; S.dT = 0; S.pa = E.pa; S.pm = E.pm; S.used = {}; S.usedT = {};
+    S.hero.st[TURN_ST] = -1;
     ev.push({ k: 'turn', who: 'h', n: S.turn });
+    startTurn(E, S, R, S.hero, ev);
+    const enc = subG(E.data, ENCENDIDO, 1);
+    // Encendimiento: cada bomba gana 2 combos al principio de cada turno de su invocador
+    const cg = subG(E.data, COMBO, 1);
+    for (const q of S.inv) if (q.bomb && q.hp > 0) {
+      const c = ctx(E, S, R, q, q.x, q.y, { g: enc || { e: [] }, ev }); if (enc) run(c, enc.e);
+      if (cg) for (let k = 0; k < 2; k++) sub(c, q, q.x, q.y, cg, COMBO);
+    }
+    deaths(S, ev);
     return { ok: true, ev };
+  }
+  // inicio del turno de una entidad: glifos aura que la cubren y muros en los que esté
+  function startTurn(E, S, R, q, ev) {
+    const c = ctx(E, S, R, S.hero, q.x, q.y, { ev });
+    for (const mk of S.marks) if (mk.k === 'aura') { auraCells(E, S, mk); if (mk.cells.some(([x, y]) => x === q.x && y === q.y)) auraHit(c, mk, q) }
+    for (const w of S.walls) if (w.cells.some(([x, y]) => x === q.x && y === q.y)) wallHit(c, w, q, true);
   }
   // aplica una acción. R: generador (por defecto, el de la semilla del estado)
   function apply(E, S, a, R) {
     const r = R || seeded(S);
-    const out = a.t === 'move' ? move(E, S, a.x, a.y) : a.t === 'cast' ? cast(E, S, a.i, a.x, a.y, r) : a.t === 'end' ? end(E, S, r) : { ok: false, why: 'accion', ev: [] };
+    const out = a.t === 'move' ? move(E, S, a.x, a.y, r) : a.t === 'cast' ? cast(E, S, a.i, a.x, a.y, r) : a.t === 'end' ? end(E, S, r) : { ok: false, why: 'accion', ev: [] };
     return out;
   }
 
@@ -365,5 +661,5 @@
     return out;
   }
 
-  return { VERSION, create, apply, move, cast, end, preview, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent };
+  return { VERSION, create, apply, move, cast, end, preview, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent, ents, network, calcWalls, apCost, BOMB };
 });

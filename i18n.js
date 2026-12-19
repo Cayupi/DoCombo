@@ -482,6 +482,26 @@ robo de vida:|life steal:|vol de vie :
 (hasta el máximo)|(up to the maximum)|(jusqu'au maximum)
 empuje|pushback|poussée
 te teletransportas|you teleport|tu te téléportes
+intercambio de sitio con|swap places with|échange de place avec
+cruzas los portales|you go through the portals|tu traverses les portails
+teletransporta a|teleports|téléporte
+coloca un portal|places a portal|pose un portail
+desactiva un portal|deactivates a portal|désactive un portail
+a través de|through|à travers
+portales:|portals:|portails :
+explota|explodes|explose
+muro sobre|wall on|mur sur
+activa la|activates the|active la
+coloca una runa|places a rune|pose une rune
+coloca un glifo aura|places an aura glyph|pose un glyphe-aura
+Glifo aura:|Aura glyph:|Glyphe-aura :
+Runa:|Rune:|Rune :
+Bomba:|Bomb:|Bombe :
+Portales:|Portals:|Portails :
+activos|active|actifs
+Muros:|Walls:|Murs :
+combo|combo|combo
+Portal (desactivado)|Portal (deactivated)|Portail (désactivé)
 intercambias el sitio con el|you swap places with the|tu échanges ta place avec le
 derrotado|defeated|vaincu
 Toca una casilla azul.|Tap a blue cell.|Touche une case bleue.
