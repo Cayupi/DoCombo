@@ -493,6 +493,7 @@ Fin del turno|End of turn|Fin du tour
 Empezar combate|Start the fight|Lancer le combat
 Colocación|Placement|Placement
 Fase de colocación: toca una casilla azul para elegir dónde empiezas y pulsa «Empezar combate».|Placement phase: tap a blue cell to choose where you start, then press “Start the fight”.|Phase de placement : touche une case bleue pour choisir où tu commences, puis appuie sur « Lancer le combat ».
+Fase de colocación: toca una casilla azul para elegir dónde empiezas y pulsa «Empezar combate». También puedes tocar un muñeco para moverlo.|Placement phase: tap a blue cell to choose where you start, then press “Start the fight”. You can also tap a dummy to move it.|Phase de placement : touche une case bleue pour choisir où tu commences, puis appuie sur « Lancer le combat ». Tu peux aussi toucher un mannequin pour le déplacer.
 Iniciar la simulación|Start the simulation|Lancer la simulation
 ← Volver|← Back|← Retour
 Chat|Chat|Chat
@@ -561,6 +562,7 @@ const R = (L === 'en' ? [
   [/daño del combo (\d+)/, 'combo $1 damage'],
   [/(\d) en (\d+) turnos/, '$1 over $2 turns'],
   [/(\d+) de (\d+) por ahora/, '$1 of $2 so far'],
+  [/^Muñeco (\d+) seleccionado: toca una casilla libre para moverlo \(otro clic cancela\)\.$/, 'Dummy $1 selected: tap a free cell to move it (any other click cancels).'],
 ] : [
   [/^Hechizos de ([AEIOUYaeiouy].*)$/, "Sorts d'$1"],
   [/^Hechizos de (.+)$/, 'Sorts de $1'],
@@ -569,6 +571,7 @@ const R = (L === 'en' ? [
   [/daño del combo (\d+)/, 'dégâts du combo $1'],
   [/(\d) en (\d+) turnos/, '$1 en $2 tours'],
   [/(\d+) de (\d+) por ahora/, "$1 sur $2 pour l'instant"],
+  [/^Muñeco (\d+) seleccionado: toca una casilla libre para moverlo \(otro clic cancela\)\.$/, 'Mannequin $1 sélectionné : touche une case libre pour le déplacer (un autre clic annule).'],
 ]);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const keys = [...D.keys()].filter(k => k.length > 1).sort((a, b) => b.length - a.length);
