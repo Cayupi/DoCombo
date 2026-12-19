@@ -1013,11 +1013,11 @@ function cSpells(){
 }
 // La lógica del combate está en combate/combate.js (DCC: estado S, acciones y eventos), la geometría en combate/motor.js (DCM)
 // y las fórmulas en combate/reglas.js (DCR). Esta parte solo arma la configuración, pinta el estado y anima los eventos.
-const cMe=()=>DCC.me(CB.S);
-const ent=(x,y)=>DCC.ent(CB.S)(x,y),occ=(x,y)=>!MAP.G.walk(x,y)||ent(x,y);
+const cS=()=>CB.shadow||CB.S,cMe=()=>DCC.me(cS());
+const ent=(x,y)=>DCC.ent(cS())(x,y),occ=(x,y)=>!MAP.G.walk(x,y)||ent(x,y);
 const WHY={variante:'Ya usaste la otra variante',usos:'Sin usos este turno',pa:'PA insuficientes',invocaciones:'Límite de invocaciones',rango:'No puedes lanzarlo ahí (alcance, línea o visión).',linea:'No puedes lanzarlo ahí (alcance, línea o visión).',vision:'No puedes lanzarlo ahí (alcance, línea o visión).',casilla:'No puedes lanzarlo ahí (alcance, línea o visión).',ocupada:'No puedes lanzarlo ahí (alcance, línea o visión).',objetivo:'Ya no puedes lanzarlo más sobre este muñeco este turno.',pm:'No tienes PM suficientes.'};
-function cWhy(o){const w=DCC.why(CB.E,CB.S,o);if(w==='recarga'){const n=CB.S.cd[o.s.id];return `Disponible en ${n} turno${n>1?'s':''}`}return w&&w!=='sep'?WHY[w]||w:''}
-function cRange(o){return DCM.rangeOf(o.g,CB.S.act?0:CB.S.hero.po)}
+function cWhy(o){const w=DCC.why(CB.E,cS(),o);if(w==='recarga'){const n=cS().cd[o.s.id];return `Disponible en ${n} turno${n>1?'s':''}`}return w&&w!=='sep'?WHY[w]||w:''}
+function cRange(o){const S=cS();return DCM.rangeOf(o.g,S.act?0:S.hero.po)}
 // configuración del combate
 function cCfg(seed){
   const c=curClass(),tg=$('ctg').value,d0=tg==='m'?dfn():{rp:[0,0,0,0,0],rf:[0,0,0,0,0],rc:0,rm:0,pj:false,hp:0,sh:0,er:10,ren:0,eh:0},a0=att();applyStates(a0,d0,true);
@@ -1031,7 +1031,7 @@ function cCfg(seed){
 }
 function cStart(cfg){
   if(MAP.k!==cfg.mapa){mapLoad(cfg.mapa);$('cmap').value=MAP.k;$('cbd').setAttribute('viewBox',MAP.vb)}
-  const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.S)}};
+  const {E:E2,S}=DCC.create({...cfg,G:MAP.G,data:XD});CB={E:E2,S,cfg,key:CB&&CB.key,log:[],sel:null,busy:false,disp:null,cur:null,get L(){return DCC.spells(this.E,this.shadow||this.S)}};
   $('csub').textContent=cfg.sub||'';$('ctit').textContent=cfg.sub||'';
   // como en el juego: primero la fase de colocación (si el mapa tiene casillas de inicio), luego el turno 1
   CB.prep=myStart().size>0;$('clog').innerHTML='';if(CB.prep)$('chint').textContent=PREP_HINT;else cLog('<span class="tn">Turno 1</span>');
@@ -1092,7 +1092,7 @@ function cText(ev,a){
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const cWait=ms=>new Promise(r=>setTimeout(r,RM.matches?0:ms));
 async function cPlay(ev,a){
-  const cb=CB;CB.busy=true;CB.sel=null;cHover=null;const stack={};
+  const cb=CB;CB.busy=true;const stack={};
   const fl=(id,txt,col)=>{const p=cPos(id);if(!p)return;const k=stack[id]=(stack[id]||0)+1;cFloat(p,txt,col,(k-1)*22)};
   for(const e of ev){
     if(e.k==='move'){const MK=cMK(e.who),hm=DCO.has(MK),run=hm&&e.path.length>=3,ms=hm?(run?170:380):140;let pv=(e.fx!=null)?{x:e.fx,y:e.fy}:null;if(hm)DCO.state(MK,run?'run':'walk');
@@ -1114,18 +1114,29 @@ async function cPlay(ev,a){
   }
   CB.cur=null;for(const t of cText(ev,a))cLog(t);
   if(CB.S.act)$('chint').textContent=`Controlas a ${cNm(CB.S.act)}: muévela y lanza sus hechizos. «Pasar tu turno» sigue con la siguiente.`;
-  CB.busy=false;cDraw();
+  CB.busy=false;if(!cNext())cDraw();
 }
 const PREP_HINT='Fase de colocación: toca una casilla azul para elegir dónde empiezas y pulsa «Empezar combate». También puedes tocar un muñeco para moverlo.';
 function cReady(){if(!CB||!CB.prep)return;CB.pickF=null;if(cPlace)cPlaceMode(false);CB.prep=false;$('chint').textContent='';cLog('<span class="tn">Turno 1</span>');snd&&snd('turn');cDraw()}
+// acciones encadenadas como en Dofus: mientras se anima una acción, las siguientes se validan sobre el estado
+// previsto (CB.shadow = estado tras la cola) y se guardan en CB.Q; se ejecutan en orden al terminar cada animación
 function cAct(a){
-  if(!CB||CB.busy)return;
+  if(!CB)return;
+  if(a.t==='cast'||a.t==='end'){CB.sel=null;cHover=null}
+  if(CB.busy||(CB.Q&&CB.Q.length)){const sh=DCC.clone(cS()),r=DCC.apply(CB.E,sh,a);if(!r.ok){$('chint').textContent=WHY[r.why]||'';cDraw();return}
+    CB.shadow=sh;(CB.Q||(CB.Q=[])).push(a);$('chint').textContent='';cDraw();return}
   const r=DCC.apply(CB.E,CB.S,a);
-  if(!r.ok){$('chint').textContent=WHY[r.why]||'';return}
+  if(!r.ok){$('chint').textContent=WHY[r.why]||'';cDraw();return}
   CB.played=true;$('chint').textContent='';cPlay(r.ev,a);
 }
+function cNext(){
+  if(!CB||!CB.Q||!CB.Q.length){if(CB)CB.shadow=null;return false}
+  const a=CB.Q.shift();if(!CB.Q.length)CB.shadow=null;
+  const r=DCC.apply(CB.E,CB.S,a);if(!r.ok){CB.Q=[];CB.shadow=null;$('chint').textContent=WHY[r.why]||'';return false}
+  CB.played=true;cPlay(r.ev,a);return true
+}
 function cPick(i){
-  if(!CB||CB.busy)return;
+  if(!CB)return;
   if(CB.prep){$('chint').textContent=PREP_HINT;return}
   if(cPlace)cPlaceMode(false);
   const o=CB.L[i];if(!o||o.sep)return;const w=cWhy(o);if(w){$('chint').textContent=w;return}
@@ -1134,7 +1145,7 @@ function cPick(i){
   $('chint').textContent=CB.sel===null?'':`${o.s.n}: alcance ${r0}–${r1}${o.g.line?' · en línea':''}${o.g.diag?' · en diagonal':''}${o.g.los?'':' · sin línea de visión'}. Toca una casilla azul.`;cDraw();
 }
 function cClick(x,y){
-  if(!CB||CB.busy)return;
+  if(!CB)return;
   if(cPlace){const S=CB.S,fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(fi>=0){cPk=fi;cDraw();return}if(S.hero.x===x&&S.hero.y===y){cPk=-1;cDraw();return}if(occ(x,y))return;
     if(cPk<0){if(myStart().size&&!myStart().has(x+','+y))return;cHP=[x,y];CB.cfg.hero={...CB.cfg.hero,x,y};if(!CB.played){S.hero.x=x;S.hero.y=y}cPk=0;cDraw();return}
     const f=S.foes[cPk];if(f){f.x=x;f.y=y;cFP=S.foes.map(g=>[g.x,g.y]);CB.cfg.foes=S.foes.map(g=>({x:g.x,y:g.y}));if(!CB.played){S.foes.forEach((g,k)=>{g.x=CB.cfg.foes[k].x;g.y=CB.cfg.foes[k].y})}cPk=(cPk+1)%S.foes.length;cDraw()}return}
@@ -1145,11 +1156,11 @@ function cClick(x,y){
       if(f&&MAP.G.walk(x,y)&&!occ(x,y)){f.x=x;f.y=y;cFP=S.foes.map(g=>[g.x,g.y]);CB.cfg.foes=S.foes.map(g=>({x:g.x,y:g.y}));DCO.face('F'+f.id,DCO.dirTo(x,y,S.hero.x,S.hero.y)||1);const g0=S.foes[0];if(g0)DCO.face('h',DCO.dirTo(S.hero.x,S.hero.y,g0.x,g0.y))}
       cDraw();return}
     if(myStart().has(k)&&!occ(x,y)){cHP=[x,y];CB.cfg.hero={...CB.cfg.hero,x,y};S.hero.x=x;S.hero.y=y;const f=S.foes[0];if(f)DCO.face('h',DCO.dirTo(x,y,f.x,f.y));snd&&snd('step');cDraw()}return}
-  if(CB.sel!==null){const o=CB.L[CB.sel];if(!DCC.whyAt(CB.E,CB.S,o,x,y))cAct({t:'cast',i:CB.sel,x,y});else{CB.sel=null;cHover=null;$('chint').textContent='';cDraw()}return}
+  if(CB.sel!==null){const o=CB.L[CB.sel],w=DCC.whyAt(CB.E,cS(),o,x,y);if(!w)cAct({t:'cast',i:CB.sel,x,y});else{CB.sel=null;cHover=null;$('chint').textContent=WHY[w]||'';cDraw()}return}
   if(occ(x,y))return;
   cAct({t:'move',x,y});
 }
-function cOver(x,y){if(!CB||cPlace||CB.busy)return;const k=x+','+y;if(cHover===k)return;cHover=k;cDraw()}
+function cOver(x,y){if(!CB||cPlace)return;const k=x+','+y;if(cHover===k)return;cHover=k;cDraw()}
 function cEnd(){if(CB&&CB.prep){cReady();return}cAct({t:'end'})}
 let FQ=[];const cSnapQ=new Set();
 function cFloat(p,txt,col,dy){const [X,Y]=iso(p.x,p.y);FQ.push(`<text x="${X}" y="${Y-82-(dy||0)}" text-anchor="middle" class="fl" fill="${col}">${esc(txt)}</text>`)}
@@ -1171,14 +1182,14 @@ function snd(k){
 }
 const ELC=['#bdbdbd','#c08a4a','#ff6a3d','#5aa9ff','#5fd17a'];
 function cDraw(){
-  if(!CB)return;const S=CB.S,E2=CB.E,ME=cMe(),sel=CB.sel!==null&&!CB.busy?CB.L[CB.sel]:null;let h='';
+  if(!CB)return;const S=CB.S,P=cS(),E2=CB.E,ME=cMe(),sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
   let zc=new Set();
   let PV=null;
-  if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(!DCC.whyAt(E2,S,sel,hx,hy)){const zs=sel.g.e.filter(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6||e[0]===950||e[0] in MARK)).map(e=>e[6]||'P1');for(const z of zs.length?[...new Set(zs)]:['P1'])for(const [x,y] of DCM.zone(z,hx,hy,ME.x,ME.y,MAP.G))zc.add(x+','+y);PV=DCC.preview(E2,S,CB.sel,hx,hy)}}
-  const RE=sel||cPlace||CB.busy||CB.prep?null:DCC.reach(E2,S);let ed='';
+  if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(!DCC.whyAt(E2,P,sel,hx,hy)){const zs=sel.g.e.filter(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6||e[0]===950||e[0] in MARK)).map(e=>e[6]||'P1');for(const z of zs.length?[...new Set(zs)]:['P1'])for(const [x,y] of DCM.zone(z,hx,hy,ME.x,ME.y,MAP.G))zc.add(x+','+y);PV=DCC.preview(E2,P,CB.sel,hx,hy)}}
+  const RE=sel||cPlace||CB.prep?null:DCC.reach(E2,P);let ed='';
   // ruta prevista hasta la casilla bajo el cursor (verde intenso) y casillas de alcance: azul si se puede lanzar, gris si algo tapa
   let PT=new Map(),PL=null;if(RE&&cHover&&RE.has(cHover)){let n=0;for(let q=RE.get(cHover);q.prev;q=q.prev)n++;PL=RE.get(cHover);let k=n;for(let q=PL;q.prev;q=q.prev)PT.set(q.x+','+q.y,k--)}
-  const RC=sel?new Map(DCM.rangeCells(MAP.G,ME,sel.g,S.act?0:S.hero.po,ent,ent).map(c=>[c.x+','+c.y,c.ok&&!DCC.whyAt(E2,S,sel,c.x,c.y)])):null;
+  const RC=sel?new Map(DCM.rangeCells(MAP.G,ME,sel.g,P.act?0:P.hero.po,ent,ent).map(c=>[c.x+','+c.y,c.ok&&!DCC.whyAt(E2,P,sel,c.x,c.y)])):null;
   if(MAP.dec)ed+=`<image class="dec" href="${MAP.dec.src}" x="${MAP.dec.x}" y="${MAP.dec.y}" width="${MAP.dec.w}" height="${MAP.dec.h}" preserveAspectRatio="none"/>`;
   else for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y);
     if(!MAP.cells.has((x+1)+','+y))ed+=`<polygon class="plR" points="${X+TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X+TW/2},${Y+18}"/>`;
@@ -1195,7 +1206,7 @@ function cDraw(){
     else if(sel){if(RC.get(k))c+=' rg'+(foe?' ok':'');else if(RC.has(k))c+=' rgx'}else if(!me&&RE&&RE.has(k))c+=' mv'+(PT.has(k)?' pth':'');
     if(zc.has(k))c+=' zn';
     h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
-    if(PL&&PT.get(k)===PT.size){const used=S.pm-PL.pm;h+=`<text class="pc" x="${X}" y="${Y+5}" text-anchor="middle">${used} PM${S.pa-PL.pa?' · -'+(S.pa-PL.pa)+' PA':''}</text>`}
+    if(PL&&PT.get(k)===PT.size){const used=P.pm-PL.pm;h+=`<text class="pc" x="${X}" y="${Y+5}" text-anchor="middle">${used} PM${P.pa-PL.pa?' · -'+(P.pa-PL.pa)+' PA':''}</text>`}
   }
   for(const mk of S.marks)for(const [x,y] of mk.cells){if(!MAP.G.walk(x,y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"/>`}
   const at=o=>CB.disp&&CB.disp.id===o.id?{x:CB.disp.x,y:CB.disp.y}:{x:o.x,y:o.y};
@@ -1219,9 +1230,9 @@ function cDraw(){
   const tlI=(cls,pp,lbl,pc)=>`<li class="${cls}" title="${esc(lbl)}"><span class="pp">${pp}</span><span class="hb"><i style="width:${(100*Math.max(0,pc)).toFixed(1)}%"></i></span><span class="vh">${esc(lbl)}</span></li>`;
   $('cend').textContent=CB.prep?'Empezar combate':'Fin del turno';$('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',PP.i,q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i,f.hp/f.hp0)).join('');
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
-  $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=S.pa;$('cpmN').textContent=S.pm;
+  $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=P.pa;$('cpmN').textContent=P.pm;
   $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
-    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w||CB.busy?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${o.g.ap}</span></button>`}).join('');
+    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${o.g.ap} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${o.g.ap} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${o.g.ap}</span></button>`}).join('');
   $('cbuf').innerHTML=S.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+S.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':'Glifo'}: ${esc(mk.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+S.inv.filter(q=>q.hp>0).map(q=>`<span>Invocación: ${esc(q.n)}</span>`).join('')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:'');
   const nT=S.turns.length+(S.dT>0?1:0);
   $('mT').textContent=f1(S.dT);$('mC').textContent=f1(S.tot);$('mA').textContent=f1(nT?S.tot/nT:0);$('mB').textContent=f1(Math.max(S.dT,...S.turns,0));
