@@ -435,7 +435,7 @@ image.dec{pointer-events:none}
 <script src="combate/reglas.js?v=1"></script>
 <script src="combate/combate.js?v=3"></script>
 <script src="combate/figuras.js?v=1"></script>
-<script src="combate/modelos.js?v=5"></script>
+<script src="combate/modelos.js?v=8"></script>
 </head>
 <body>
 <header><div class="in">
@@ -1031,9 +1031,11 @@ function cStart(cfg){
   $('csub').textContent=cfg.sub||'';$('ctit').textContent=cfg.sub||'';cLog('<span class="tn">Turno 1</span>');
   cHover=null;cDraw();
   {const f=S.foes[0];DCO.state('h',null);if(f)DCO.face('h',DCO.dirTo(S.hero.x,S.hero.y,f.x,f.y))}
-  {const bf=()=>CB&&CB.cfg===cfg&&CB.S.foes.map(f=>{const k='F'+f.id;DCO.state(k,null);DCO.face(k,DCO.dirTo(f.x,f.y,CB.S.hero.x,CB.S.hero.y)||1);return DCO.bindMon(k,PMOD)}).every(Boolean);if(!bf())DCO.loadMon(PMOD).then(()=>{if(bf())cDraw()})}
-  if(!DCO.bind('h',cfg.cls,cfg.sex)&&DCO.HAS.has(+cfg.cls))DCO.load(cfg.cls,cfg.sex).then(()=>{if(CB&&CB.cfg===cfg&&DCO.bind('h',cfg.cls,cfg.sex))cDraw()});
+  cModel(cfg);
 }
+// modelo oficial: se carga solo la clase en uso (y sus efectos) mientras el simulador está abierto
+function cModel(cfg){{const bf=()=>CB&&CB.cfg===cfg&&CB.S.foes.map(f=>{const k='F'+f.id;DCO.state(k,null);DCO.face(k,DCO.dirTo(f.x,f.y,CB.S.hero.x,CB.S.hero.y)||1);return DCO.bindMon(k,PMOD)}).every(Boolean);if(!bf())DCO.loadMon(PMOD).then(()=>{if(bf())cDraw()})}
+  if(!DCO.bind('h',cfg.cls,cfg.sex)&&DCO.HAS.has(+cfg.cls))DCO.load(cfg.cls,cfg.sex).then(()=>{if(CB&&CB.cfg===cfg&&DCO.bind('h',cfg.cls,cfg.sex)){const f=CB.S.foes[0];if(f)DCO.face('h',DCO.dirTo(CB.S.hero.x,CB.S.hero.y,f.x,f.y));cDraw()}})}
 function cInit(force){
   if(!H)return;
   const c=curClass(),key=c.id+'|'+v('lvl')+'|'+$('cmap').value;
@@ -1362,7 +1364,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
     if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
   EQ[sk]=id;pkClose();eqRender()}
 
-function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(e)eqRender();else{render();if(c){cInit();arena(true)}}}
+function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(!c){DCO.unload();cSnapQ.clear()}if(e)eqRender();else{render();if(c){cInit();arena(true);if(CB&&CB.cfg)cModel(CB.cfg)}}}
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){

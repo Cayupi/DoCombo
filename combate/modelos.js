@@ -1,23 +1,55 @@
 // Modelos oficiales de clase (Ankama, uso autorizado con aviso en el pie) dibujados EN VIVO con WebGL,
 // pieza por pieza en cada fotograma, como el cliente de Dofus 3 (sin hojas de sprites prerenderizadas).
-// Datos (scripts/pack3.py, sacados del cliente del usuario):
+// Datos (scripts/pack4.py, sacados del cliente del usuario):
 //   modelos/c/<clase>.json  {fps, m|f:{s:[skins], c:[colores]}, an:{stand:'bundle/Anim',...}, sp:{hechizo:[pasos]}}
-//   modelos/s/<skin>.json|.webp  mallas de la skin      modelos/b/<bundle>.json|.webp  huesos
-//   modelos/a/<bundle>/<Anim>_<dir>.json  fotogramas    modelos/fx.json  {fx:{gfx:[dirs]}}
+//   modelos/g/<id>.json|.dat.gz|.webp  mallas (skins s<id> y huesos)   modelos/a/<bundle>/<Anim>_<dir>.bin.gz  animaciones
+//   modelos/fx.json  {fx:{gfx:[dirs]}}
 // Capas: el tablero SVG (#cbd) -> lienzo WebGL (personajes y efectos) -> SVG frontal (#cbdf) con lo que va delante.
 // Direcciones de Dofus: 1 abajo-derecha, 3 abajo-izquierda (espejo de 1), 5 arriba-izquierda, 7 arriba-derecha (espejo de 5).
 // Uso: await DCO.load(cls,sexo); DCO.bind(key,cls,sexo); DCO.svg(key) deja un ancla en el tablero;
 //      tras pintar el tablero, DCO.after(svg); await DCO.cast(key,sid,dir,{at,me}); DCO.state(key,'walk'|'run'|'hit'|'die'|null).
 (function (root) {
-  const HAS = new Set([1]); // clases con modelo
+  const HAS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21]);
   const MON = new Set([431]); // monstruos con modelo (huesos con malla propia): 431 Poutch Ingball
   const base = 'modelos/';
   const K = 0.44; // unidades del mundo -> unidades del tablero SVG
   const JC = {}, DATA = {}, PK = {}, ST = {}, LIVE = [], TX = {};
-  let FXI = null, GL = null, BOARD = null, FRONT = null, CV = null;
+  let FXI = null, GL = null, BOARD = null, FRONT = null, CV = null, GEN = 0, CUR = null;
   const RM = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const now = () => performance.now();
-  const getJ = u => JC[u] || (JC[u] = fetch(base + u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json() }).then(j => (DATA[u] = j)));
+  const getJ = (u, g = GEN) => JC[u] || (JC[u] = fetch(base + u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json() }).then(j => (g === GEN && (DATA[u] = j), j)));
+  // binarios comprimidos con gzip (.gz): se descomprimen en el navegador si el servidor no lo ha hecho ya
+  async function getB(u) {
+    const r = await fetch(base + u); if (!r.ok) throw new Error(u + ' ' + r.status);
+    const ab = await r.arrayBuffer(), h = new Uint8Array(ab, 0, 2);
+    if (h[0] !== 0x1f || h[1] !== 0x8b) return ab;
+    return new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const getG = (u, g = GEN) => JC[u] || (JC[u] = getB(u).then(b => (g === GEN && (DATA[u] = b), b)));
+  // binario de animación del cliente: u16 nFrames, nSlots, nLabels, ?; etiquetas; tabla de offsets; registros por ranura
+  function parseAnim(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf), n = dv.getUint16(0, true), nl = dv.getUint16(4, true);
+    let p = 8, shot = null;
+    for (let k = 0; k < nl; k++) { const fr = dv.getUint16(p, true), L = u8[p + 2]; if (String.fromCharCode(...u8.subarray(p + 3, p + 3 + L)) === 'SHOT' && shot == null) shot = fr; p += 3 + L }
+    let q0 = -1; for (let q = 8; q < 8 + 64 * Math.max(1, nl) + 64 && q + 4 <= buf.byteLength; q++) if (dv.getUint32(q, true) === q + 4 * n) { q0 = q; break }
+    if (q0 < 0) throw new Error('anim');
+    const off = []; for (let i = 0; i < n; i++) off.push(dv.getUint32(q0 + 4 * i, true));
+    const f = [];
+    for (let i = 0; i < n; i++) {
+      let q = off[i]; const end = i + 1 < n ? off[i + 1] : buf.byteLength, recs = [];
+      while (q < end) {
+        const idx = dv.getUint16(q, true), fl = dv.getUint16(q + 2, true); q += 4;
+        let g = -1, s = -1, x = 0, col = null, m = null;
+        if (fl & 0x21) { g = dv.getInt16(q, true); s = dv.getInt16(q + 2, true); x = dv.getUint32(q + 4, true); q += 8 }
+        if (fl & 0x04) { col = [u8[q] / 127, u8[q + 1] / 127, u8[q + 2] / 127, u8[q + 3] / 127]; q += 4 }
+        if (fl & 0x08) q += 4;
+        if (fl & 0x10) { m = []; for (let k = 0; k < 6; k++) m.push(dv.getFloat32(q + 4 * k, true)); q += 24 }
+        recs.push([idx, fl, g, s, x, col, m]);
+      }
+      f.push(recs);
+    }
+    const o = { n, f }; if (shot != null) o.shot = shot; return o;
+  }
   const timeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 
   // ---------- WebGL ----------
@@ -50,9 +82,10 @@
   }
   function tex(u) {
     if (TX[u]) return TX[u];
-    const T = TX[u] = { ok: false, t: null };
+    const T = TX[u] = { ok: false, t: null }, g0 = GEN;
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onload = () => {
+      if (g0 !== GEN) return;
       const { gl, w2 } = GL; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
@@ -68,16 +101,24 @@
   }
 
   // ---------- datos ----------
-  async function geomOf(kind, id) {
-    const g = await getJ(kind + '/' + id + '.json');
-    if (!g.tk) { g.tk = kind + '/' + id + '.webp'; if (GL) tex(g.tk) }
-    return g;
+  // malla: g/<id>.json (partes) + g/<id>.dat.gz (Float32 x,y | Uint16 u,v por vértice; Uint16 índices) + g/<id>.webp
+  const GEO = {};
+  function geomOf(id) {
+    return GEO[id] || (GEO[id] = Promise.all([getJ('g/' + id + '.json'), getG('g/' + id + '.dat.gz')]).then(([g, b]) => {
+      const dv = new DataView(b), V = new Float32Array(g.nv * 4);
+      for (let i = 0; i < g.nv; i++) { const o = i * 12; V[i * 4] = dv.getFloat32(o, true); V[i * 4 + 1] = dv.getFloat32(o + 4, true); V[i * 4 + 2] = dv.getUint16(o + 8, true) / 65535; V[i * 4 + 3] = dv.getUint16(o + 10, true) / 65535 }
+      g.V = V; g.I = new Uint16Array(b.slice(g.nv * 12, g.nv * 12 + g.ni * 2)); g.tk = 'g/' + id + '.webp'; if (GL) tex(g.tk);
+      return g;
+    }));
   }
-  async function animOf(path, d) { // path 'bundle/Anim', d 1|5|FX dir
-    const [b, a] = path.split('/'); const [B, A] = await Promise.all([geomOf('b', b), getJ('a/' + b + '/' + a + '_' + d + '.json')]);
-    A.B = B; return A;
+  const AN = {};
+  async function animOf(path, d) { // path 'bundle/Anim', d dirección
+    const [b, a] = path.split('/'), k = path + '_' + d;
+    const g0 = GEN;
+    if (!AN[k]) AN[k] = Promise.all([geomOf(b), getG('a/' + b + '/' + a + '_' + d + '.bin.gz')]).then(([B, buf]) => { const A = parseAnim(buf); A.B = B; if (g0 === GEN) DATA['A' + k] = A; return A });
+    return AN[k];
   }
-  const animNow = (path, d) => { const [b, a] = path.split('/'); const A = DATA['a/' + b + '/' + a + '_' + d + '.json'], B = DATA['b/' + b + '.json']; return A && B && B.tk ? (A.B = B, A) : null };
+  const animNow = (path, d) => DATA['A' + path + '_' + d] || null;
 
   // monstruo: c/m<hueso>.json {fps, an}; sus piezas están en el propio hueso (sin skins ni colores)
   function loadMon(bone) {
@@ -95,16 +136,34 @@
   function load(cls, sex) {
     sex = sex === 'f' ? 'f' : 'm'; const id = cls + '/' + sex;
     if (!HAS.has(+cls) || !glInit()) return Promise.resolve(null);
+    if (CUR !== null && CUR !== +cls) unload(); // solo una clase en memoria
+    CUR = +cls;
     if (PK[id]) return Promise.resolve(PK[id]);
     return (PK['p' + id] || (PK['p' + id] = (async () => {
       const [C] = await Promise.all([getJ('c/' + cls + '.json'), getJ('fx.json').then(j => (FXI = j)).catch(() => (FXI = { fx: {} }))]);
-      const S = C[sex], G = await Promise.all(S.s.map(s => geomOf('s', s)));
+      const S = C[sex], G = await Promise.all(S.s.map(s => geomOf('s' + s)));
       const idx = {}; for (const g of G) for (const k in g.parts) idx[k] = g;
       const m = { C, idx, colors: S.c, fps: C.fps || 30 };
       const core = ['stand', 'walk', 'run', 'hit', 'die'].filter(k => C.an[k]);
-      await Promise.all(core.map(k => C.an[k]).flatMap(p => [1, 5].map(d => animOf(p, d))));
-      PK[id] = m; return m;
+      await Promise.all(core.map(k => C.an[k]).flatMap(p => [1, 5].map(d => animOf(p, d).catch(e => { if (p === C.an.stand) throw e; console.warn('DCO', e) }))));
+      PK[id] = m; preFx(C); return m;
     })().catch(e => { console.warn('DCO', e); delete PK['p' + id]; return null })));
+  }
+  // efectos de los hechizos de la clase: se cargan en segundo plano, de 4 en 4
+  function preFx(C) {
+    const g0 = GEN, Q = [];
+    for (const P of Object.values(C.sp)) for (const p of P) if (p[0] !== 'a') { const dirs = (FXI && FXI.fx[p[1]]) || []; for (const d of dirs) Q.push([p[1] + '/FX', d]) }
+    const seen = new Set(), L = Q.filter(([a, d]) => !seen.has(a + d) && seen.add(a + d));
+    const run = () => { if (g0 !== GEN || !L.length) return; const [a, d] = L.shift(); animOf(a, d).catch(() => null).then(run) };
+    for (let i = 0; i < 4; i++) run();
+  }
+  // olvida todo (mallas, animaciones, texturas) al salir del simulador
+  function unload() {
+    GEN++; CUR = null;
+    if (GL) { for (const k in TX) if (TX[k].t) GL.gl.deleteTexture(TX[k].t); const { gl } = GL; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
+    for (const o of [JC, DATA, PK, TX, GEO, AN]) for (const k in o) delete o[k];
+    for (const k in ST) ST[k].pk = null;
+    LIVE.length = 0; FXI = null; if (FRONT) FRONT.textContent = ''; dirty = false;
   }
   function bind(key, cls, sex) { const s = st(key); s.pk = PK[cls + '/' + (sex === 'f' ? 'f' : 'm')] || null; return !!s.pk }
   const has = key => !!(GL && ST[key] && ST[key].pk);
@@ -158,7 +217,6 @@
   // ---------- montaje de un fotograma ----------
   const mul = (A, B) => [A[0] * B[0] + A[1] * B[2], A[0] * B[1] + A[1] * B[3], A[2] * B[0] + A[3] * B[2], A[2] * B[1] + A[3] * B[3], A[0] * B[4] + A[1] * B[5] + A[4], A[2] * B[4] + A[3] * B[5] + A[5]];
   const frT = m => [m[0], m[1], m[3], m[4], m[2], m[5]];
-  const hexCol = h => h ? [0, 2, 4, 6].map(i => parseInt(h.substr(i, 2), 16) / 127) : null;
   const intCol = n => [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
   function frameList(A, f) { // estado acumulado por fotograma (cada ranura recuerda su último sprite, matriz y color)
     if (!A._s) {
@@ -167,7 +225,7 @@
         const draw = [];
         for (const [i, fl, g, s, x, col, m] of A.f[k]) {
           const ref = (fl & 0x21) ? (s >= 0 ? 's' + s : 'g' + g) : slotRef[i]; slotRef[i] = ref;
-          if (m) refM[ref] = frT(m); if (col) refC[ref] = hexCol(col); draw.push([i, ref, x]);
+          if (m) refM[ref] = frT(m); if (col) refC[ref] = col; draw.push([i, ref, x]);
         }
         draw.sort((a, b) => a[0] - b[0]);
         A._s.push(draw.map(([, ref, x]) => [ref, x, ref && refM[ref], ref && refC[ref]]));
@@ -297,5 +355,5 @@
     requestAnimationFrame(tick);
   }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
-  root.DCO = { snap, snapUrl, load, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
+  root.DCO = { snap, snapUrl, load, unload, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
 })(typeof window !== 'undefined' ? window : globalThis);
