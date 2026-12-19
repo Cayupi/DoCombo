@@ -269,10 +269,33 @@
     }
     for (const L of fx) if (!L.bg) fxOne(L);
   }
+  // retrato para la fila de turnos: un fotograma quieto (mirando abajo-derecha) del modelo, encuadrado de medio cuerpo arriba
+  const SNQ = [], SN = 128;
+  function snap(key) { const m = ST[key] && ST[key].pk; if (!m || !GL) return Promise.resolve(null); return m.snapP || (m.snapP = new Promise(r => SNQ.push({ m, r }))) }
+  function snapUrl(key) { const m = ST[key] && ST[key].pk; return (m && m.snapU) || null }
+  function doSnaps() {
+    if (!SNQ.length || !GL) return;
+    const { gl, c } = GL;
+    for (let i = SNQ.length - 1; i >= 0; i--) {
+      const { m, r } = SNQ[i], A = animNow(m.C.an.stand, 1); if (!A) continue;
+      const ctx = { idx: m.idx, colors: m.colors, out: [] }; build(A, 0, ctx);
+      if (!ctx.out.length || !ctx.out.every(b => TX[b.tk] && TX[b.tk].ok)) continue;
+      let y1 = -1e9, y0 = 1e9; for (const b of ctx.out) for (let k = 1; k < b.v.length; k += 8) { y1 = Math.max(y1, b.v[k]); y0 = Math.min(y0, b.v[k]) }
+      const show = (y1 - y0) * .6, lo = y1 - show; let x0 = 1e9, x1 = -1e9;
+      for (const b of ctx.out) for (let k = 0; k < b.v.length; k += 8) if (b.v[k + 1] >= lo) { x0 = Math.min(x0, b.v[k]); x1 = Math.max(x1, b.v[k]) }
+      const sc = Math.min(SN / (show * 1.06), SN / ((x1 - x0) * 1.06));
+      c.width = SN; c.height = SN; gl.viewport(0, 0, SN, SN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(GL.uR, SN, SN); gl.uniform4f(GL.uT, SN / 2 - sc * (x0 + x1) / 2, sc * (y1 + show * .03), sc, sc);
+      for (const b of ctx.out) { gl.bindTexture(gl.TEXTURE_2D, TX[b.tk].t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 8) }
+      const o = document.createElement('canvas'); o.width = o.height = SN; o.getContext('2d').drawImage(c, 0, 0);
+      m.snapU = o.toDataURL('image/png'); SNQ.splice(i, 1); dirty = true; r(m.snapU);
+    }
+  }
   function tick() {
+    try { doSnaps() } catch (e) { console.warn('DCO snap', e) }
     try { render() } catch (e) { console.warn('DCO', e) }
     requestAnimationFrame(tick);
   }
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(tick);
-  root.DCO = { load, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
+  root.DCO = { snap, snapUrl, load, bind, loadMon, bindMon, MON, has, svg, fxSvg, after, cast, state, face, dirTo, HAS };
 })(typeof window !== 'undefined' ? window : globalThis);
