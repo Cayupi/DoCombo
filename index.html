@@ -306,6 +306,8 @@ body.arena-on{overflow:hidden}
 .atop{position:absolute;left:0;right:0;top:0;height:36px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#231f18;box-shadow:0 1px 0 #0008;z-index:5}
 .atit{font:600 12px var(--fd);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .atop .asp{flex:1}
+.atop .acls{padding:1px;line-height:0;height:32px;width:32px;display:grid;place-items:center}
+.atop .acls .cico{width:28px;height:28px;background-size:140px 112px}
 .abtn{appearance:none;cursor:pointer;background:var(--ab);border:1.7px solid var(--al);border-radius:6px;color:var(--at);font:500 13px var(--fb,Onest,system-ui);padding:3px 10px;min-height:26px;white-space:nowrap}
 .abtn:hover{background:#3a3428}.abtn[aria-pressed=true]#cplace{background:#6a4d1c;border-color:#c9963f}
 .abtn:focus-visible{outline:2px solid #f0b03a;outline-offset:2px}
@@ -435,7 +437,7 @@ image.dec{pointer-events:none}
 <script src="combate/reglas.js?v=1"></script>
 <script src="combate/combate.js?v=3"></script>
 <script src="combate/figuras.js?v=1"></script>
-<script src="combate/modelos.js?v=8"></script>
+<script src="combate/modelos.js?v=9"></script>
 </head>
 <body>
 <header><div class="in">
@@ -624,7 +626,7 @@ image.dec{pointer-events:none}
 <p class="note">Elige un hechizo y toca una casilla azul para lanzarlo; las grises están a tu alcance pero algo tapa la línea de visión, y al pasar el ratón ves la zona en naranja. Los bloques de piedra y las criaturas cortan la línea de visión y el agua no se puede pisar pero deja ver. Sin hechizo elegido, pasa el ratón por una casilla verde para ver la ruta y los PM que cuesta, y tócala para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
 </section>
 <div class="arena" id="carena" hidden role="dialog" aria-label="Combate">
-<header class="atop"><button class="abtn" id="cback">← Volver</button><b class="atit" id="ctit"></b><span class="asp"></span><button class="abtn" id="cplace" aria-pressed="false">Colocar muñecos</button><button class="abtn" id="crst">Reiniciar</button><button class="abtn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="abtn" id="cfull" title="Pantalla completa">⛶</button></header>
+<header class="atop"><button class="abtn acls" id="ccls" title="Cambiar de clase" aria-label="Cambiar de clase"><span class="cico"></span></button><button class="abtn" id="cback">← Volver</button><b class="atit" id="ctit"></b><span class="asp"></span><button class="abtn" id="cplace" aria-pressed="false">Colocar muñecos</button><button class="abtn" id="crst">Reiniciar</button><button class="abtn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="abtn" id="cfull" title="Pantalla completa">⛶</button></header>
 <div class="board"><svg id="cbd" viewBox="0 0 900 470" role="img" aria-label="Tablero de combate"></svg></div>
 <div class="apn atl"><ol class="tl" id="ctl" aria-label="Orden de turnos"></ol></div>
 <p class="ahint" id="chint" aria-live="polite"></p>
@@ -727,7 +729,7 @@ function gradeAt(s,lvl){const gs=s.grades.filter(g=>g.pl<=lvl);return gs[gs.leng
 const CLS_IX=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21];
 function clsIc(id,sz=64){const i=CLS_IX.indexOf(+id);if(i<0)return 'display:none';return `background-position:${-(i%5)*sz}px ${-Math.floor(i/5)*sz}px`}
 function clsOpen(){const cur=$('clase').value;$('clg').innerHTML=H.clases.map(c=>`<button data-cls="${c.id}" aria-pressed="${c.id==cur}"><span class="cico" style="${clsIc(c.id,56)}"></span>${esc(c.n)}</button>`).join('');const d=$('cld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');($('clg').querySelector('[aria-pressed=true]')||$('clg').firstChild).focus()}
-function clsSync(){const c=H&&curClass(),b=$('clsp');if(!c||!b)return;b.querySelector('.cico').setAttribute('style',clsIc(c.id,30));b.querySelector('b').textContent=c.n;b.disabled=$('clase').disabled}
+function clsSync(){const c=H&&curClass(),b=$('clsp'),a=$('ccls');if(c&&a)a.querySelector('.cico').setAttribute('style',clsIc(c.id,28));if(!c||!b)return;b.querySelector('.cico').setAttribute('style',clsIc(c.id,30));b.querySelector('b').textContent=c.n;b.disabled=$('clase').disabled}
 function clsClose(){const d=$('cld');if(d.close)d.close();else d.removeAttribute('open')}
 function curClass(){return H.clases.find(c=>c.id==$('clase').value)||H.clases[0]}
 const fs=x=>(x>0?'+':'')+(Math.round(x*10)/10).toLocaleString('es');
@@ -1416,7 +1418,7 @@ $('pkx').addEventListener('click',pkClose);
 $('slots').addEventListener('click',e=>{if(e.target.closest('#clsb'))clsOpen()});
 $('cldx').addEventListener('click',clsClose);
 $('clsp').addEventListener('click',()=>{if(H)clsOpen()});
-$('cld').addEventListener('click',e=>{if(e.target===e.currentTarget){clsClose();return}const b=e.target.closest('[data-cls]');if(!b)return;const sel=$('clase');sel.value=b.dataset.cls;clsClose();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));clsSync();eqRender();const fb=$('vE')&&!$('vE').hidden&&$('clsb')?$('clsb'):$('clsp');fb&&fb.focus()});
+$('cld').addEventListener('click',e=>{if(e.target===e.currentTarget){clsClose();return}const b=e.target.closest('[data-cls]');if(!b)return;const sel=$('clase'),was=sel.value;sel.value=b.dataset.cls;clsClose();sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));clsSync();eqRender();if(!$('carena').hidden){if(was!==sel.value){cInit(true);$('ctit').textContent=CB?CB.cfg.sub||'':'';cDraw()}$('ccls').focus({preventScroll:true});return}const fb=$('vE')&&!$('vE').hidden&&$('clsb')?$('clsb'):$('clsp');fb&&fb.focus()});
 for(const id of ['pq','plv'])$(id).addEventListener('input',()=>{PK.lim=240;pkList()});
 $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
@@ -1435,10 +1437,11 @@ $('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]')
 $('cend').addEventListener('click',cEnd);
 // arena: el combate a pantalla completa, con la disposición de DoPoutch (frise arriba, daños y chat a la izquierda, vida, hechizos y fin de turno abajo)
 function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;document.body.classList.toggle('arena-on',on);
-  if(on){cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
+  if(on){clsSync();cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
 $('cgo').addEventListener('click',()=>arena(true));
 $('nC').addEventListener('click',()=>{if(location.hash==='#combate')arena(true)});
 $('cback').addEventListener('click',()=>arena(false));
+$('ccls').addEventListener('click',()=>{if(!$('clase').disabled)clsOpen()});
 $('cfull').addEventListener('click',()=>{const a=$('carena');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(a.requestFullscreen)a.requestFullscreen().catch(()=>{})});
 addEventListener('resize',()=>{if(CB&&!$('carena').hidden)cDraw()});
 $('cmute').addEventListener('click',()=>{cMute=!cMute;localStorage.setItem('docombo-mute',cMute?'1':'0');cDraw()});

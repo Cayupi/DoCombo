@@ -235,10 +235,13 @@
   }
   function build(A, f, ctx) {
     const B = A.B, EX = B.ex || [], list = frameList(A, f);
-    ctx.active = new Set(); for (const d of list) if (d[0] && d[0][0] === 's') ctx.active.add(EX[+d[0].slice(1)]);
+    // ranuras animadas aparte: si su padre (x 2) las contiene, se dibujan en su sitio dentro del padre (orden del juego)
+    ctx.active = new Map(); ctx.done = new Set();
+    for (const d of list) if (d[0] && d[0][0] === 's' && d[2]) ctx.active.set(EX[+d[0].slice(1)], [d[2], d[3] || [1, 1, 1, 1]]);
     for (const [ref, x, M, tint] of list) {
       if (!ref || !M) continue; const t = tint || [1, 1, 1, 1];
-      if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm] || (B.parts[nm] && B); if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
+      if (ref[0] === 's' && ctx.done.has(EX[+ref.slice(1)])) continue;
+      if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm] || (B.parts[nm] && B); ctx.done.add(nm); if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
       else { const nm = 'sprite_' + ref.slice(1); if (B.parts[nm]) part(ctx, B, nm, M, [1, 1, 1], t, 0, false) }
     }
   }
@@ -251,7 +254,8 @@
       else {
         const n2 = G.refs[sym]; let c = top.col;
         const mc = /^ColorGray_(\d+)_/.exec(n2); if (mc && ctx.colors) { const ci = ctx.colors[+mc[1] - 1]; if (ci != null) c = intCol(ci).map(v => v * 2) }
-        if (skip && ctx.active.has(n2)) { // hijo animado aparte: saltar su subárbol
+        if (skip && ctx.active.has(n2)) { // hijo animado aparte: se dibuja aquí con su propia matriz y se salta su subárbol
+          if (!ctx.done.has(n2)) { const [M2, t2] = ctx.active.get(n2), G2 = ctx.idx[n2] || (G.parts[n2] && G); ctx.done.add(n2); if (G2) part(ctx, G2, n2, M2, [1, 1, 1], t2, depth + 1, false) }
           if (ent > 0) { for (let j = 1; j <= ent; j++) if (dl[k + j][0] < 0) ch++; for (let s = stk.length - 1; s > 0; s--) stk[s].left -= ent; k += ent }
         }
         else if (ent > 0) stk.push({ M: top.M, col: c, left: ent + 1 }); // los grupos no aplican su transformación (vértices ya colocados)
