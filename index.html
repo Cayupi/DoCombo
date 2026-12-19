@@ -144,6 +144,7 @@ main[hidden]{display:none}
 .clsb:hover{transform:scale(1.08)}.clsb:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
 .cico{display:inline-block;width:64px;height:64px;background:url(ic/clases.webp) no-repeat;background-size:320px 256px;flex:none}
 dialog#cld{width:min(640px,96vw)}
+#cld .top{gap:12px}#cld h2{flex:1}.sexsw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}.sexsw button{width:38px;height:32px;border-radius:999px;border:0;background:none;display:grid;place-items:center;cursor:pointer;opacity:.45;padding:0}.sexsw button svg{width:22px;height:22px}.sexsw button:hover{opacity:.8}.sexsw button[aria-checked=true]{opacity:1;background:color-mix(in srgb,currentColor 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 30%,transparent)}.sexsw button:focus-visible{outline:2px solid var(--gold,#f5c84c);outline-offset:1px}
 .clg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:16px}
 .clg button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .clg button:hover{border-color:var(--sup)}.clg button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;font-weight:600}
@@ -645,7 +646,7 @@ image.dec{pointer-events:none}
 
 
 <dialog id="cld" aria-labelledby="cldt">
-<div class="pkh"><div class="top" style="margin:0"><h2 id="cldt" style="margin:0">Elige tu clase</h2><button class="btn" id="cldx">Cerrar</button></div></div>
+<div class="pkh"><div class="top" style="margin:0"><h2 id="cldt" style="margin:0">Elige tu clase</h2><div class="sexsw" id="sexsw" role="radiogroup" aria-label="Sexo"><button type="button" role="radio" data-sex="m" aria-label="Masculino" title="Masculino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="14.5" r="5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6"/><path d="M13.5 10.5 20 4M14.5 4H20v5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6" stroke-linecap="square"/></svg></button><button type="button" role="radio" data-sex="f" aria-label="Femenino" title="Femenino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#e8407a" stroke-width="2.6"/><path d="M12 14v8M8 18.5h8" fill="none" stroke="#e8407a" stroke-width="2.6"/></svg></button></div><button class="btn" id="cldx">Cerrar</button></div></div>
 <div class="clg" id="clg"></div>
 </dialog>
 <dialog id="pk" aria-labelledby="pkt">
@@ -729,8 +730,9 @@ const ST=new Set();let estCache=null;
 function gradeAt(s,lvl){const gs=s.grades.filter(g=>g.pl<=lvl);return gs[gs.length-1]}
 const CLS_IX=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21];
 function clsIc(id,sz=64){const i=CLS_IX.indexOf(+id);if(i<0)return 'display:none';return `background-position:${-(i%5)*sz}px ${-Math.floor(i/5)*sz}px`}
-function clsOpen(){const cur=$('clase').value;$('clg').innerHTML=H.clases.map(c=>`<button data-cls="${c.id}" aria-pressed="${c.id==cur}"><span class="cico" style="${clsIc(c.id,56)}"></span>${esc(c.n)}</button>`).join('');const d=$('cld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');($('clg').querySelector('[aria-pressed=true]')||$('clg').firstChild).focus()}
+function clsOpen(){const cur=$('clase').value;$('clg').innerHTML=H.clases.map(c=>`<button data-cls="${c.id}" aria-pressed="${c.id==cur}"><span class="cico" style="${clsIc(c.id,56)}"></span>${esc(c.n)}</button>`).join('');sexSync();const d=$('cld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');($('clg').querySelector('[aria-pressed=true]')||$('clg').firstChild).focus()}
 function clsSync(){const c=H&&curClass(),b=$('clsp'),a=$('ccls');if(c&&a)a.querySelector('.cico').setAttribute('style',clsIc(c.id,28));if(!c||!b)return;b.querySelector('.cico').setAttribute('style',clsIc(c.id,30));b.querySelector('b').textContent=c.n;b.disabled=$('clase').disabled}
+function sexSync(){const v=$('csex').value;for(const b of $('sexsw').querySelectorAll('button'))b.setAttribute('aria-checked',b.dataset.sex===v)}
 function clsClose(){const d=$('cld');if(d.close)d.close();else d.removeAttribute('open')}
 function curClass(){return H.clases.find(c=>c.id==$('clase').value)||H.clases[0]}
 const fs=x=>(x>0?'+':'')+(Math.round(x*10)/10).toLocaleString('es');
@@ -1474,6 +1476,7 @@ function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;doc
 $('cgo').addEventListener('click',()=>arena(true));
 $('nC').addEventListener('click',()=>{if(location.hash==='#combate')arena(true)});
 $('cback').addEventListener('click',()=>arena(false));
+$('sexsw').addEventListener('click',e=>{const b=e.target.closest('[data-sex]');if(!b)return;const sel=$('csex');if(sel.value!==b.dataset.sex){sel.value=b.dataset.sex;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}))}sexSync();if(!$('carena').hidden){$('ctit').textContent=CB?CB.cfg.sub||'':'';cDraw()}});
 $('ccls').addEventListener('click',()=>{if(!$('clase').disabled)clsOpen()});
 $('cfull').addEventListener('click',()=>{const a=$('carena');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(a.requestFullscreen)a.requestFullscreen().catch(()=>{})});
 addEventListener('resize',()=>{if(CB&&!$('carena').hidden)cDraw()});
