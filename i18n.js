@@ -641,6 +641,37 @@ daño total|total damage|dégâts totaux
 daño base|base damage|dommages de base
 Estado|State|État
 cayupi.github.io/DoCombo · daño esperado (media del jet y probabilidad de crítico)|cayupi.github.io/DoCombo · expected damage (average roll and critical chance)|cayupi.github.io/DoCombo · dégâts espérés (moyenne du jet et probabilité de critique)
+Builds|Builds|Builds
+Guardar la build actual|Save the current build|Enregistrer le build actuel
+Nombre de la build|Build name|Nom du build
+Guardar|Save|Enregistrer
+Exportar|Export|Exporter
+Código de la build actual|Current build code|Code du build actuel
+Copiar código|Copy code|Copier le code
+Copiar enlace|Copy link|Copier le lien
+Importar|Import|Importer
+Pega aquí un código|Paste a code here|Colle un code ici
+Código para importar|Code to import|Code à importer
+Mis builds|My builds|Mes builds
+El código guarda clase, nivel, puntos de característica, pergaminos, jet y los 16 objetos. Las builds se guardan solo en este navegador: exporta el código para pasarlas a otro equipo o compartirlas.|The code stores class, level, characteristic points, scrolls, roll and all 16 items. Builds are saved only in this browser: export the code to move them to another device or share them.|Le code enregistre la classe, le niveau, les points de caractéristiques, les parchemins, le jet et les 16 objets. Les builds sont enregistrés uniquement dans ce navigateur : exporte le code pour les passer sur un autre appareil ou les partager.
+Cargar|Load|Charger
+Copiar|Copy|Copier
+Borrar|Delete|Supprimer
+Deshacer|Undo|Annuler
+equipada|equipped|équipé
+Código no válido|Invalid code|Code invalide
+Copiar el código de|Copy the code of|Copier le code de
+Aún no has guardado ninguna build.|You have not saved any builds yet.|Tu n'as encore enregistré aucun build.
+Build recuperada.|Build restored.|Build restauré.
+Escribe un nombre para la build.|Type a name for the build.|Écris un nom pour le build.
+El navegador no deja guardar (¿modo privado?). Exporta el código para no perderla.|The browser does not allow saving (private mode?). Export the code so you do not lose it.|Le navigateur ne permet pas d'enregistrer (mode privé ?). Exporte le code pour ne pas le perdre.
+Código copiado.|Code copied.|Code copié.
+Enlace copiado: quien lo abra verá esta build.|Link copied: whoever opens it will see this build.|Lien copié : qui l'ouvre verra ce build.
+No se pudo copiar solo: el código está seleccionado, cópialo con Ctrl+C.|Could not copy automatically: the code is selected, copy it with Ctrl+C.|Copie automatique impossible : le code est sélectionné, copie-le avec Ctrl+C.
+Pega primero un código.|Paste a code first.|Colle d'abord un code.
+Build importada. Guárdala con un nombre si quieres conservarla.|Build imported. Save it with a name if you want to keep it.|Build importé. Enregistre-le avec un nom si tu veux le garder.
+El código no es válido: revisa que esté completo y sin erratas.|The code is not valid: check that it is complete and has no typos.|Le code n'est pas valide : vérifie qu'il est complet et sans faute de frappe.
+El código es de una clase que no existe.|The code is for a class that does not exist.|Le code correspond à une classe qui n'existe pas.
 DOFUS y sus gráficos, modelos y animaciones son propiedad exclusiva de Ankama Games. DoCombo es un proyecto de fans no oficial, gratuito y sin publicidad, sin relación con Ankama ni aprobado por ella. Datos de|DOFUS and its graphics, models and animations are the exclusive property of Ankama Games. DoCombo is an unofficial, free, ad-free fan project, not affiliated with or endorsed by Ankama. Data from|DOFUS, ses graphismes, modèles et animations sont la propriété exclusive d'Ankama Games. DoCombo est un projet de fan non officiel, gratuit et sans publicité, ni affilié ni approuvé par Ankama. Données issues de
 `;
 const li = L === 'en' ? 1 : 2;
@@ -649,6 +680,13 @@ for (const line of T.split('\n')) { const p = line.split('|'); if (p.length === 
 const TAKEN = new Set(D.values());
 // reglas con capturas: van antes de los fragmentos
 const R = (L === 'en' ? [
+  [/^Build «(.+)» guardada\.$/, 'Build "$1" saved.'],
+  [/^Build «(.+)» actualizada\.$/, 'Build "$1" updated.'],
+  [/^Build «(.+)» borrada\.$/, 'Build "$1" deleted.'],
+  [/^Build «(.+)» cargada\.$/, 'Build "$1" loaded.'],
+  [/^Build «(.+)» cargada\. (\d+) objetos ya no existen y se dejaron vacíos\.$/, 'Build "$1" loaded. $2 items no longer exist and were left empty.'],
+  [/^Build importada\. (\d+) objetos no existen en estos datos y se dejaron vacíos\.$/, 'Build imported. $1 items do not exist in this data and were left empty.'],
+  [/^Código de «(.+)» copiado\.$/, 'Code of "$1" copied.'],
   [/^Faltan (\d+) jugadores para llenar la sala\.$/, '$1 more players needed to fill the room.'],
   [/^Falta que (\d+) jugadores den listo\.$/, 'Waiting for $1 players to get ready.'],
   [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Each team needs $1 player(s).'],
@@ -663,6 +701,13 @@ const R = (L === 'en' ? [
   [/(\d+) de (\d+) por ahora/, '$1 of $2 so far'],
   [/^Muñeco (\d+) seleccionado: toca una casilla libre para moverlo \(otro clic cancela\)\.$/, 'Dummy $1 selected: tap a free cell to move it (any other click cancels).'],
 ] : [
+  [/^Build «(.+)» guardada\.$/, 'Build « $1 » enregistré.'],
+  [/^Build «(.+)» actualizada\.$/, 'Build « $1 » mis à jour.'],
+  [/^Build «(.+)» borrada\.$/, 'Build « $1 » supprimé.'],
+  [/^Build «(.+)» cargada\.$/, 'Build « $1 » chargé.'],
+  [/^Build «(.+)» cargada\. (\d+) objetos ya no existen y se dejaron vacíos\.$/, "Build « $1 » chargé. $2 objets n'existent plus et ont été laissés vides."],
+  [/^Build importada\. (\d+) objetos no existen en estos datos y se dejaron vacíos\.$/, "Build importé. $1 objets n'existent pas dans ces données et ont été laissés vides."],
+  [/^Código de «(.+)» copiado\.$/, 'Code de « $1 » copié.'],
   [/^Faltan (\d+) jugadores para llenar la sala\.$/, 'Il manque $1 joueurs pour remplir le salon.'],
   [/^Falta que (\d+) jugadores den listo\.$/, 'En attente de $1 joueurs prêts.'],
   [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Chaque équipe doit avoir $1 joueur(s).'],

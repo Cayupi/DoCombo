@@ -144,6 +144,19 @@ main[hidden]{display:none}
 .clsb:hover{transform:scale(1.08)}.clsb:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
 .cico{display:inline-block;width:64px;height:64px;background:url(ic/clases.webp) no-repeat;background-size:320px 256px;flex:none}
 dialog#cld{width:min(640px,96vw)}
+dialog#bld{width:min(620px,96vw)}.bldb{padding:4px 16px 18px}.bldb .sh:first-child{margin-top:12px}
+.brow{display:flex;gap:8px;flex-wrap:wrap}.brow input{flex:1 1 200px;min-width:0}
+#bcode,#bin{font-family:ui-monospace,Consolas,monospace;font-size:13px;letter-spacing:.02em}
+#bmsg{min-height:1.4em;margin:10px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#bmsg.err{color:var(--f)}
+#bmsg button{border:0;background:none;color:var(--sup);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 2px}
+.blst{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.blst li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--raise)}
+.blst li.cur{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.blst .cico{width:36px;height:36px;background-size:180px 144px}
+.blst .bi{flex:1;min-width:0}.blst .bi b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blst .ba{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.blst .ba .btn{min-height:40px;padding:6px 12px;font-size:14px}
+.blst .ba .del:hover{border-color:var(--f)}
+@media(max-width:520px){.blst li{flex-wrap:wrap}.blst .ba{width:100%;justify-content:stretch}.blst .ba .btn{flex:1}}
 #cld .top{gap:12px}#cld h2{flex:1}.sexsw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}.sexsw button{width:38px;height:32px;border-radius:999px;border:0;background:none;display:grid;place-items:center;cursor:pointer;opacity:.45;padding:0}.sexsw button svg{width:22px;height:22px}.sexsw button:hover{opacity:.8}.sexsw button[aria-checked=true]{opacity:1;background:color-mix(in srgb,currentColor 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 30%,transparent)}.sexsw button:focus-visible{outline:2px solid var(--gold,#f5c84c);outline-offset:1px}
 .clg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;padding:16px}
 .clg button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
@@ -433,7 +446,7 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=15"></script>
+<script src="i18n.js?v=16"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=5"></script>
 <script src="combate/reglas.js?v=3"></script>
@@ -599,7 +612,7 @@ image.dec{pointer-events:none}
 <div class="sl" id="sS"></div>
 </section>
 <section class="p eqC">
-<div class="top"><h2>Equipo</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="roll" style="width:auto" aria-label="Jet de los objetos"><option value="max">Jet máximo</option><option value="avg">Jet medio</option><option value="min">Jet mínimo</option></select><button class="btn" id="clr">Vaciar</button></div></div>
+<div class="top"><h2>Equipo</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="roll" style="width:auto" aria-label="Jet de los objetos"><option value="max">Jet máximo</option><option value="avg">Jet medio</option><option value="min">Jet mínimo</option></select><button class="btn" id="bldo" aria-haspopup="dialog">Builds</button><button class="btn" id="clr">Vaciar</button></div></div>
 <div class="slots" id="slots"></div>
 <p class="note">Toca una casilla para elegir el objeto. Nivel y clase se toman de la pestaña Daño; marca «Usar mi equipamiento» allí para calcular con estas características.</p>
 </section>
@@ -653,6 +666,21 @@ image.dec{pointer-events:none}
 <dialog id="cld" aria-labelledby="cldt">
 <div class="pkh"><div class="top" style="margin:0"><h2 id="cldt" style="margin:0">Elige tu clase</h2><div class="sexsw" id="sexsw" role="radiogroup" aria-label="Sexo"><button type="button" role="radio" data-sex="m" aria-label="Masculino" title="Masculino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="14.5" r="5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6"/><path d="M13.5 10.5 20 4M14.5 4H20v5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6" stroke-linecap="square"/></svg></button><button type="button" role="radio" data-sex="f" aria-label="Femenino" title="Femenino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#e8407a" stroke-width="2.6"/><path d="M12 14v8M8 18.5h8" fill="none" stroke="#e8407a" stroke-width="2.6"/></svg></button></div><button class="btn" id="cldx">Cerrar</button></div></div>
 <div class="clg" id="clg"></div>
+</dialog>
+<dialog id="bld" aria-labelledby="bldt">
+<div class="pkh"><div class="top" style="margin:0"><h2 id="bldt" style="margin:0">Builds</h2><button class="btn" id="bldx">Cerrar</button></div></div>
+<div class="bldb">
+<h3 class="sh">Guardar la build actual</h3>
+<div class="brow"><input id="bnm" maxlength="40" placeholder="Nombre de la build" aria-label="Nombre de la build" autocomplete="off"><button class="btn pri" id="bsv">Guardar</button></div>
+<h3 class="sh">Exportar</h3>
+<div class="brow"><input id="bcode" readonly aria-label="Código de la build actual" data-noi18n><button class="btn" id="bcp">Copiar código</button><button class="btn" id="blk">Copiar enlace</button></div>
+<h3 class="sh">Importar</h3>
+<div class="brow"><input id="bin" placeholder="Pega aquí un código" aria-label="Código para importar" autocomplete="off" spellcheck="false"><button class="btn" id="bim">Importar</button></div>
+<p class="sub" id="bmsg" role="status" aria-live="polite"></p>
+<h3 class="sh">Mis builds</h3>
+<ul class="blst" id="blst"></ul>
+<p class="note">El código guarda clase, nivel, puntos de característica, pergaminos, jet y los 16 objetos. Las builds se guardan solo en este navegador: exporta el código para pasarlas a otro equipo o compartirlas.</p>
+</div>
 </dialog>
 <dialog id="pk" aria-labelledby="pkt">
 <div class="pkh">
@@ -1486,6 +1514,59 @@ for(const id of ['pq','plv'])$(id).addEventListener('input',()=>{PK.lim=240;pkLi
 $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
 $('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
+// ---------- builds: guardar, exportar e importar con código ----------
+const BKEY='docombo-builds';let BUNDO=null;
+function bList(){try{const a=JSON.parse(localStorage.getItem(BKEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.n&&x.c):[]}catch(e){return[]}}
+function bStore(a){try{localStorage.setItem(BKEY,JSON.stringify(a));return true}catch(e){return false}}
+function curBuild(){return{cls:+$('clase').value||0,lvl:v('lvl'),roll:$('roll').value,scr:$('scr').checked,base:BASEK.map(([id])=>Math.max(0,v(id))),eq:SLOTS.map(([k])=>+EQ[k]||0)}}
+function curCode(){return window.DCBUILD?DCBUILD.encode(curBuild()):''}
+function bMsg(t,err,undo){const m=$('bmsg');m.className='sub'+(err?' err':'');m.textContent=t;if(undo){const b=document.createElement('button');b.type='button';b.textContent='Deshacer';b.addEventListener('click',()=>{const a=bList();a.splice(Math.min(undo.i,a.length),0,undo.x);bStore(a);bRender();bMsg('Build recuperada.')});m.append(b)}}
+function bInfo(c){try{const b=DCBUILD.decode(c),cl=H.clases.find(x=>x.id==b.cls);return{b,cl,n:b.eq.filter(Boolean).length}}catch(e){return null}}
+function bRender(){
+  const a=bList(),cur=curCode();$('bcode').value=cur;
+  $('blst').innerHTML=a.length?a.map((x,i)=>{const f=bInfo(x.c),cl=f&&f.cl;return `<li${x.c===cur?' class="cur"':''}>${cl?`<span class="cico" style="${clsIc(cl.id,36)}" aria-hidden="true"></span>`:''}<div class="bi"><b data-noi18n>${esc(x.n)}</b><span class="sub">${f?`${esc(cl?cl.n:'¿?')} · Nivel ${f.b.lvl} · ${f.n} objetos`:'Código no válido'}${x.c===cur?' · equipada':''}</span></div><div class="ba"><button class="btn" data-bl="${i}" aria-label="Cargar ${esc(x.n)}">Cargar</button><button class="btn" data-bc="${i}" aria-label="Copiar el código de ${esc(x.n)}">Copiar</button><button class="btn del" data-bd="${i}" aria-label="Borrar ${esc(x.n)}">Borrar</button></div></li>`}).join(''):'<li class="sub">Aún no has guardado ninguna build.</li>';
+}
+function bOpen(){if(!E||!window.DCBUILD)return;BUNDO=null;bMsg('');bRender();const d=$('bld');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');$('bnm').focus()}
+function bClose(){const d=$('bld');if(d.close)d.close();else d.removeAttribute('open');$('bldo').focus()}
+function bApply(code){
+  let b;try{b=DCBUILD.decode(code)}catch(e){return{err:'El código no es válido: revisa que esté completo y sin erratas.'}}
+  if(!H.clases.some(c=>c.id==b.cls))return{err:'El código es de una clase que no existe.'};
+  const sel=$('clase');if(sel.value!=b.cls){sel.value=b.cls;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));clsSync()}
+  const lv=$('lvl');lv.value=Math.min(200,Math.max(1,b.lvl||1));lv.dispatchEvent(new Event('input',{bubbles:true}));
+  $('roll').value=b.roll;$('scr').checked=b.scr;BASEK.forEach(([id],i)=>$(id).value=b.base[i]||0);
+  let miss=0;EQ={};SLOTS.forEach(([k],i)=>{const id=b.eq[i];if(!id)return;if(IT.has(id))EQ[k]=id;else miss++});
+  eqRender();render();
+  return{miss};
+}
+async function bCopy(t,ok){try{await navigator.clipboard.writeText(t);bMsg(ok)}catch(e){const i=$('bcode');i.value=t;i.focus();i.select();bMsg('No se pudo copiar solo: el código está seleccionado, cópialo con Ctrl+C.',true)}}
+$('bldo').addEventListener('click',bOpen);
+$('bldx').addEventListener('click',bClose);
+$('bld').addEventListener('click',e=>{if(e.target===e.currentTarget)bClose()});
+$('bld').addEventListener('close',()=>{BUNDO=null});
+$('bsv').addEventListener('click',()=>{
+  const n=$('bnm').value.trim().slice(0,40);if(!n){bMsg('Escribe un nombre para la build.',true);$('bnm').focus();return}
+  const a=bList(),c=curCode(),i=a.findIndex(x=>x.n.toLowerCase()===n.toLowerCase());
+  if(i>=0)a[i]={n,c,t:Date.now()};else a.unshift({n,c,t:Date.now()});
+  if(!bStore(a)){bMsg('El navegador no deja guardar (¿modo privado?). Exporta el código para no perderla.',true);return}
+  $('bnm').value='';bRender();bMsg(i>=0?`Build «${n}» actualizada.`:`Build «${n}» guardada.`);
+});
+$('bnm').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bsv').click()}});
+$('bcp').addEventListener('click',()=>bCopy(curCode(),'Código copiado.'));
+$('blk').addEventListener('click',()=>bCopy(location.origin+location.pathname+'?build='+curCode()+'#equipo','Enlace copiado: quien lo abra verá esta build.'));
+$('bcode').addEventListener('focus',e=>e.target.select());
+$('bim').addEventListener('click',()=>{
+  const c=$('bin').value;if(!c.trim()){bMsg('Pega primero un código.',true);$('bin').focus();return}
+  const r=bApply(c);if(r.err){bMsg(r.err,true);$('bin').focus();return}
+  $('bin').value='';bRender();bMsg(r.miss?`Build importada. ${r.miss} objetos no existen en estos datos y se dejaron vacíos.`:'Build importada. Guárdala con un nombre si quieres conservarla.');
+});
+$('bin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bim').click()}});
+$('blst').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const a=bList();
+  if(t.dataset.bl!=null){const x=a[+t.dataset.bl];if(!x)return;const r=bApply(x.c);if(r.err){bMsg(r.err,true);return}bRender();bMsg(r.miss?`Build «${x.n}» cargada. ${r.miss} objetos ya no existen y se dejaron vacíos.`:`Build «${x.n}» cargada.`)}
+  else if(t.dataset.bc!=null){const x=a[+t.dataset.bc];if(x)bCopy(x.c,`Código de «${x.n}» copiado.`)}
+  else if(t.dataset.bd!=null){const i=+t.dataset.bd,x=a[i];if(!x)return;a.splice(i,1);bStore(a);bRender();bMsg(`Build «${x.n}» borrada.`,false,{i,x});const nx=$('blst').querySelector(`[data-bd="${Math.min(i,a.length-1)}"]`);(nx||$('bnm')).focus()}
+});
+function bFromUrl(){const q=new URLSearchParams(location.search),c=q.get('build');if(!c||!window.DCBUILD)return;q.delete('build');history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash);const r=bApply(c);if(r.err){$('st').textContent=r.err;return}if(location.hash!=='#equipo')location.hash='#equipo'}
 // puente para online/partidas.js (este bloque no deja nada global)
 window.DCHOST={get H(){return H},clsIc,cCfg,cStart,arena};
 window.addEventListener('hashchange',route);
@@ -1547,13 +1628,14 @@ async function getJSON(u,lbl){
       LEG=new Set(E.leg||[]);E.setsById=new Map(E.sets.map(s=>[s[0],s]));
       const cs=[...new Set(E.items.flatMap(it=>it[6].map(x=>x[0])))].filter(c=>E.chars[c]).sort((a,b)=>E.chars[a].localeCompare(E.chars[b]));
       for(const st of E.sets)st.k=st[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
-      loadEq();$('st').textContent=baseSt+` · ${E.items.length.toLocaleString('es')} objetos`;applyEq();
+      loadEq();$('st').textContent=baseSt+` · ${E.items.length.toLocaleString('es')} objetos`;applyEq();bFromUrl();
     }catch(e){$('st').textContent=baseSt+' · equipamiento no disponible';console.error(e)}
     route();
   }catch(e){$('st').textContent='No se pudieron cargar los datos.'}
 })();
 }
 </script>
+<script src="buildcode.js?v=1"></script>
 <script src="online/partidas.js?v=1"></script>
 </body>
 </html>
