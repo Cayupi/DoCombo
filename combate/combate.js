@@ -59,7 +59,10 @@
   // --- creación ---
   // cfg = {G, L, data:{sp,inv}, lvl, seed, hero:{a0,hp,pa,pm,po,pd,esc,x,y}, foes:[{x,y}], hp0, d0, pr, pairOf, maxInv, ctl, tackle, cd:{sid:turnos}}
   function create(cfg) {
-    const E = { G: cfg.G, L: cfg.L, data: cfg.data || { sp: {}, inv: {} }, lvl: cfg.lvl || 200, pairOf: cfg.pairOf || {}, maxInv: cfg.maxInv || 1, ctl: cfg.ctl !== false, tackle: cfg.tackle || 0, states: cfg.states || [], pa: cfg.hero.pa, pm: cfg.hero.pm };
+    const E = { G: cfg.G, L: cfg.L, data: cfg.data || { sp: {}, inv: {} }, lvl: cfg.lvl || 200, pairOf: cfg.pairOf || {}, maxInv: cfg.maxInv || 1, ctl: cfg.ctl !== false, tackle: cfg.tackle || 0, states: cfg.states || [], pa: cfg.hero.pa, pm: cfg.hero.pm,
+      // PA/PM y retiro/esquiva base: tú (de tu equipo) y los muñecos (de la configuración)
+      hb: { pa: cfg.hero.pa, pm: cfg.hero.pm, rpa: cfg.hero.rpa || 0, rpm: cfg.hero.rpm || 0, epa: cfg.hero.epa || 0, epm: cfg.hero.epm || 0 },
+      fb: { pa: 6, pm: 3, rpa: 0, rpm: 0, epa: 0, epm: 0, ...(cfg.foe || {}) } };
     const h = cfg.hero, d0 = cfg.d0;
     const S = {
       v: VERSION, turn: 1, rng: { s: (cfg.seed >>> 0) || 1, n: 0 }, seed: (cfg.seed >>> 0) || 1,
@@ -67,7 +70,7 @@
       pa: h.pa, pm: h.pm, act: null, heroPos: null, cur: null,
       foes: cfg.foes.map((p, k) => ({ id: 'f' + (k + 1), i: k + 1, x: p.x, y: p.y, hp: cfg.hp0, hp0: cfg.hp0, sh: d0.sh || 0, eh: 0, dmg: 0, st: {}, dead: 0 })),
       d0, pr: cfg.pr || 0, inv: [], nInv: 0, shs: [], buffs: [], marks: [], cd: { ...(cfg.cd || {}) }, used: {}, usedT: {}, lock: [], rf: 0, dT: 0, tot: 0, turns: [],
-      portals: [], nPortal: 0, walls: [], wallHit: {},
+      portals: [], nPortal: 0, walls: [], wallHit: {}, apm: [],
     };
     for (const o of cfg.L || []) if (o && o.s && PASSIVE[o.s.id]) S.hero.st[PASSIVE[o.s.id]] = -1;
     return { E, S };
@@ -92,6 +95,21 @@
     for (const e of o.g.e) if (SUMM.has(e[0]) && BOMB[e[1]]) ap += S.inv.filter(q => q.hp > 0 && q.mid === e[1]).length;
     return ap;
   }
+  // PA, PM, retiro y esquiva de una entidad: base + bonus y retiros que sigan activos (S.apm). tot: sin contar los retiros
+  const isAct = (S, q) => (S.act ? q.id === S.act : q.id === 'h');
+  function apStat(E, S, q, k, tot) {
+    let v = q.id === 'h' ? E.hb[k] : q.id[0] === 'f' ? E.fb[k] : k === 'pa' ? q.sa.ap : k === 'pm' ? q.sa.pm : 0;
+    for (const m of S.apm || []) if (m.to === q.id && m.k === k && (!tot || m.v > 0)) v += m.v;
+    return Math.max(0, v || 0);
+  }
+  // PA o PM que le quedan: los del turno si está jugando; si no, los que tendrá al empezar su turno
+  const apCur = (E, S, q, k) => (isAct(S, q) ? (k === 'pa' ? S.pa : S.pm) : apStat(E, S, q, k));
+  function addApm(E, S, q, k, v, dur) {
+    if (dur) (S.apm || (S.apm = [])).push({ to: q.id, k, v, left: dur < 0 ? -1 : dur });
+    if (isAct(S, q) && k === 'pa') S.pa = Math.max(0, S.pa + v);
+    if (isAct(S, q) && k === 'pm') S.pm = Math.max(0, S.pm + v);
+  }
+  const apOf = (E, S, q) => ({ pa: apCur(E, S, q, 'pa'), pm: apCur(E, S, q, 'pm') });
   const po = S => (S.act ? 0 : S.hero.po);
   function stats(S, melee) {
     const w = me(S), a = cl(S.act ? w.sa : S.hero.a0), d = cl(S.d0), a2 = cl(a);
@@ -342,6 +360,30 @@
       else sub(c, c.src, q.x, q.y, g, e[1]);
     }
   });
+  // --- PA y PM: retiros, robos y bonus (S22) ---
+  // [característica, signo, modo]: modo 0 fijo (no se esquiva), 1 retiro esquivable, 2 robo (esquivable; el lanzador gana lo robado)
+  const APM = { 111: ['pa', 1, 0], 128: ['pm', 1, 0], 168: ['pa', -1, 0], 169: ['pm', -1, 0], 1079: ['pa', -1, 1], 1080: ['pm', -1, 1], 84: ['pa', -1, 2], 77: ['pm', -1, 2],
+    410: ['rpa', 1, 0], 411: ['rpa', -1, 0], 412: ['rpm', 1, 0], 413: ['rpm', -1, 0], 160: ['epa', 1, 0], 161: ['epm', 1, 0], 162: ['epa', -1, 0], 163: ['epm', -1, 0] };
+  on(Object.keys(APM).map(Number), (c, e) => {
+    const [k, sg, mode] = APM[e[0]], T = targets(c, e); if (!T.length) return;
+    const n0 = c.R.int(e[1], Math.max(e[1], e[2] || e[1])), dur = e[4] || 0, S = c.S, E = c.E, pool = k === 'pa' || k === 'pm';
+    for (const [q] of T) {
+      // el mismo efecto a la misma entidad una sola vez por lanzamiento: muchos hechizos lo llevan a la vez en el hechizo
+      // (para la descripción) y en el subhechizo que lo aplica (Pacto Bestial), y el juego solo lo aplica una vez (S22)
+      const key = 'apm|' + q.id + '|' + e[0] + '|' + n0 + '|' + dur; if (c.once[key]) continue; c.once[key] = 1;
+      if (sg > 0) { addApm(E, S, q, k, n0, dur); c.ev.push({ k: 'apm', to: q.id, s: k, v: n0 }); continue }
+      if (!pool) { addApm(E, S, q, k, -n0, dur); c.ev.push({ k: 'apm', to: q.id, s: k, v: -n0 }); continue }
+      let cur = apCur(E, S, q, k), got = 0, miss = 0;
+      if (mode) {
+        // como en el juego: punto a punto, 50 % × retiro del lanzador / esquiva del objetivo × PA actuales / PA totales, entre 10 y 90 %
+        const ret = Math.max(1, apStat(E, S, c.src, k === 'pa' ? 'rpa' : 'rpm')), esq = Math.max(1, apStat(E, S, q, k === 'pa' ? 'epa' : 'epm')), tot = Math.max(1, apStat(E, S, q, k, true));
+        for (let i = 0; i < n0 && cur > 0; i++) { const p = Math.min(0.9, Math.max(0.1, 0.5 * ret / esq * cur / tot)); if (c.R.chance(p)) { got++; cur-- } else miss++ }
+      } else got = Math.min(n0, cur);
+      if (got > 0 || !mode) addApm(E, S, q, k, mode ? -got : -n0, dur);
+      c.ev.push({ k: 'apm', to: q.id, s: k, v: got ? -got : 0, miss, steal: mode === 2 ? 1 : 0 });
+      if (mode === 2 && got > 0) { addApm(E, S, c.src, k, got, dur); c.ev.push({ k: 'apm', to: c.src.id, s: k, v: got }) }
+    }
+  });
   // --- portales (Selotrop) ---
   // 1181 pone un portal (máximo 4: el quinto quita el más antiguo) · 1182 lo activa · 1183 lo desactiva (duración del efecto)
   on([1181], (c, e) => {
@@ -560,7 +602,6 @@
     const b = o.b;
     if (b && hasB(b) && !(E.states || []).includes(sid) && !g.e.some(e => e[0] === 1181)) {
       if (b.self.length || b.foe.length || b.boost.length) S.buffs.push({ b, left: b.dur, n: o.s.n, sid });
-      if (b.ap) S.pa += b.ap;
       c.ev.push({ k: 'buff', sid, n: o.s.n, b, dur: b.dur });
     }
     deaths(S, c.ev);
@@ -574,13 +615,14 @@
     const sl = invSpells(E.data, E.data.inv[q.mid], E.lvl), hits = g => g.e.some(e => isDmg(e[0]) || ((e[0] === 1160 || e[0] === 792) && (subG(E.data, e[1], e[2]) || { e: [] }).e.some(x => isDmg(x[0]))));
     const sp = sl.filter(o => o.g.ap > 0 && hits(o.g)), rr = o => Math.max(1, o.g.r[1]);
     const need = sp.length ? Math.max(...sp.map(rr)) : 1;
-    if (md(q, tg) > need && q.sa.pm > 0) {
-      const R2 = DCM.reach(E.G, q, q.sa.pm, libre(S)); let best = null, bs = (md(q, tg) - need) * 100;
+    const mp = apStat(E, S, q, 'pm');
+    if (md(q, tg) > need && mp > 0) {
+      const R2 = DCM.reach(E.G, q, mp, libre(S)); let best = null, bs = (md(q, tg) - need) * 100;
       for (const [k, d] of R2) { const [cx, cy] = k.split(',').map(Number), sc = Math.max(0, md({ x: cx, y: cy }, tg) - need) * 100 + d; if (sc < bs) { best = [cx, cy]; bs = sc } }
-      if (best) { const p = DCM.path(E.G, q, { x: best[0], y: best[1] }, libre(S), q.sa.pm); setPos(S, q, best[0], best[1]); ev.push({ k: 'move', who: q.id, path: p || [{ x: q.x, y: q.y }], lostPm: 0, lostPa: 0 }) }
+      if (best) { const p = DCM.path(E.G, q, { x: best[0], y: best[1] }, libre(S), mp); setPos(S, q, best[0], best[1]); ev.push({ k: 'move', who: q.id, path: p || [{ x: q.x, y: q.y }], lostPm: 0, lostPa: 0 }) }
     }
     const d0 = stats(S, true).d, Ls = sp.map(o => ({ o, e: Math.max(1, dmgG(o.g, q.sa, d0, true, 0, 0)) })).sort((x, y) => y.e / y.o.g.ap - x.e / x.o.g.ap);
-    let ap = q.sa.ap; const used = {};
+    let ap = apStat(E, S, q, 'pa'); const used = {};
     for (const x of Ls) {
       const g = x.o.g, lim = Math.min(g.mpt || 99, g.int > 0 ? 1 : 99);
       while ((used[x.o.s.id] || 0) < lim && g.ap <= ap && tg.hp > 0 && md(q, tg) >= g.r[0] && md(q, tg) <= rr(x.o)) {
@@ -593,7 +635,7 @@
   }
   function ctl(E, S, q, ev) {
     if (!S.act) S.heroPos = { x: S.hero.x, y: S.hero.y };
-    S.act = q.id; S.pa = q.sa.ap; S.pm = q.sa.pm; S.used = {}; S.usedT = {};
+    S.act = q.id; S.pa = apStat(E, S, q, 'pa'); S.pm = apStat(E, S, q, 'pm'); S.used = {}; S.usedT = {};
     ev.push({ k: 'turn', who: q.id, ctl: 1 });
   }
   // máquina de turnos: tu turno (y el de tus invocaciones controladas) → invocaciones no controladas y fijas (torretas) →
@@ -613,15 +655,16 @@
       for (const mk of S.marks) if (mk.k === 'glifo' && mk.cells.some(([x, y]) => x === f.x && y === f.y)) trigger(E, S, mk, f, R, ev);
       startTurn(E, S, R, f, ev);
       deaths(S, ev);
-      if (f.hp > 0) ev.push({ k: 'pass', who: f.id });
+      if (f.hp > 0) ev.push({ k: 'pass', who: f.id, pa: apStat(E, S, f, 'pa'), pm: apStat(E, S, f, 'pm') });
     }
     S.marks = S.marks.filter(mk => mk.left < 0 || --mk.left > 0); S.shs = S.shs.filter(q => --q.left > 0);
     for (const p of S.portals) if (p.off > 0) p.off--;
     S.turns.push(S.dT); ev.push({ k: 'round', n: S.turn, v: S.dT });
     S.buffs = S.buffs.filter(f => f.left < 0 || --f.left > 0);
+    S.apm = (S.apm || []).filter(m => m.left < 0 || --m.left > 0);
     for (const k in S.cd) if (S.cd[k] > 0) S.cd[k]--;
     for (const q of [S.hero, ...S.inv, ...S.foes]) for (const k of Object.keys(stOf(q))) { const l = q.st[k]; if (l > 0) { if (l <= 1) delete q.st[k]; else q.st[k] = l - 1 } }
-    S.turn++; S.dT = 0; S.pa = E.pa; S.pm = E.pm; S.used = {}; S.usedT = {};
+    S.turn++; S.dT = 0; S.pa = apStat(E, S, S.hero, 'pa'); S.pm = apStat(E, S, S.hero, 'pm'); S.used = {}; S.usedT = {};
     S.hero.st[TURN_ST] = -1;
     ev.push({ k: 'turn', who: 'h', n: S.turn });
     startTurn(E, S, R, S.hero, ev);
@@ -661,5 +704,5 @@
     return out;
   }
 
-  return { VERSION, create, apply, move, cast, end, preview, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent, ents, network, calcWalls, apCost, BOMB };
+  return { VERSION, create, apply, move, cast, end, preview, reach, pathTo, why, whyAt, spells, me, stats, shieldTot, seeded, forced, clone, HANDLERS, afterTackle, tackleAt, ent, ents, network, calcWalls, apCost, BOMB, apOf, apStat, APM };
 });

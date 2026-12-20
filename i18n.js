@@ -500,6 +500,17 @@ Bomba:|Bomb:|Bombe :
 Portales:|Portals:|Portails :
 activos|active|actifs
 Muros:|Walls:|Murs :
+PA de los muñecos|Dummies' AP|PA des mannequins
+PM de los muñecos|Dummies' MP|PM des mannequins
+Esquiva PA/PM de los muñecos|Dummies' AP/MP dodge|Esquive PA/PM des mannequins
+esquivado|dodged|esquivé
+esquivados|dodged|esquivés
+(robo)|(steal)|(vol)
+Esquiva|Dodge|Esquive
+retiro PA|AP reduction|retrait PA
+retiro PM|MP reduction|retrait PM
+esquiva PA|AP dodge|esquive PA
+esquiva PM|MP dodge|esquive PM
 combo|combo|combo
 Portal (desactivado)|Portal (deactivated)|Portail (désactivé)
 intercambias el sitio con el|you swap places with the|tu échanges ta place avec le
