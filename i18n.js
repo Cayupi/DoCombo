@@ -563,6 +563,7 @@ Bomba:|Bomb:|Bombe :
 Portales:|Portals:|Portails :
 activos|active|actifs
 Muros:|Walls:|Murs :
+Retardado:|Delayed:|Différé :
 PA de los muñecos|Dummies' AP|PA des mannequins
 PM de los muñecos|Dummies' MP|PM des mannequins
 Esquiva PA/PM de los muñecos|Dummies' AP/MP dodge|Esquive PA/PM des mannequins
