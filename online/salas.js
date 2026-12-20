@@ -87,6 +87,8 @@ const net = {
       const flat = st => { const o = {}; for (const k in st) { const m = st[k] && st[k][st[k].length - 1]; if (m) { const { presence_ref, ...r } = m; o[k] = r } } return o };
       const ready = supa().then(sb => new Promise((res, rej) => {
         if (dead) return res();
+        // un canal con el mismo nombre que aún se está cerrando (salir y volver a entrar) impide suscribirse otra vez
+        for (const o of sb.getChannels()) if (o.topic === 'realtime:' + name) sb.removeChannel(o);
         ch = sb.channel(name, { config: { broadcast: { self: false }, presence: { key } } });
         ch.on('broadcast', { event: 'm' }, ({ payload }) => { const f = hs[payload.ev]; if (f) for (const g of f) g(payload.d) });
         ch.on('presence', { event: 'sync' }, () => { const o = flat(ch.presenceState()); for (const f of ps) f(o) });

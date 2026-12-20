@@ -109,7 +109,7 @@ function show() {
     P.dir = NET.open(DCP.DIR, ME);
     P.dir.presence(o => { P.cards = {}; for (const k in o) if (o[k] && o[k].lid) P.cards[o[k].lid] = o[k]; if (!P.ch) draw(); else if (!P.host && P.lid && P.S && !P.cards[P.lid] && P.S.st !== 'play') { /* el anuncio puede tardar: el abandono real lo detecta la presencia de la sala */ } });
     P.dir.ready.catch(() => { P.msg = WHY.net; draw() });
-    if (P.host && P.S) P.dir.track(DCP.card(P.S));
+    if (P.host && P.S) dirTrack(DCP.card(P.S));
   }
   draw();
 }
@@ -127,8 +127,13 @@ async function host(nm, mode, lock, pw) {
   P.timer = setInterval(() => { if (P.ch !== ch) return; const now = Date.now();
     for (const id in P.gone) if (now - P.gone[id] > 4000) { delete P.gone[id]; apply(id, { op: 'leave' }) } // se fue sin avisar
     apply(ME, { op: 'tick' }); if (now % 3000 < 500) ch.send('state', P.S) }, 500);
-  if (P.dir) P.dir.track(DCP.card(P.S));
+  dirTrack(DCP.card(P.S));
   draw();
+}
+// el anuncio en el listado solo se envía si cambia, y como mucho una vez por segundo (Realtime limita los track seguidos)
+function dirTrack(m) {
+  const j = JSON.stringify(m); if (!P.dir || j === P.dirJ) return; P.dirJ = j; P.dirM = m;
+  if (P.dirT) return; P.dir.track(m); P.dirT = setTimeout(function f() { P.dirT = null; if (P.dirM !== P.dirSent) { P.dirSent = P.dirM; P.dir.track(P.dirM); P.dirT = setTimeout(f, 1000) } }, 1000); P.dirSent = m;
 }
 function apply(from, q) {
   if (!P.host || !P.S) return;
@@ -140,7 +145,7 @@ function apply(from, q) {
     else if (m.ev === 'kick') P.ch.send('kick', { to: m.to });
     else if (m.ev === 'close') P.ch.send('close', {});
   }
-  if (r.out.length) { if (P.dir) P.dir.track(DCP.card(P.S)); draw(); if (P.S.st === 'play') launch() }
+  if (r.out.length) { dirTrack(DCP.card(P.S)); draw(); if (P.S.st === 'play') launch() }
 }
 
 // ---------- invitado ----------
@@ -170,7 +175,7 @@ function out(why) { leave(true); P.msg = why; draw() }
 function leave(quiet) {
   if (P.ch) { if (P.host) apply(ME, { op: 'leave' }); else P.ch.send('req', { from: ME, q: { op: 'leave' } }); const c = P.ch; setTimeout(() => c.close(), 300) }
   clearInterval(P.timer); clearInterval(P.joinT); P.joinT = null;
-  if (P.host && P.dir) P.dir.track({ id: ME });
+  if (P.host) dirTrack({ id: ME });
   P.ch = null; P.S = null; P.host = false; P.lid = null; P.msg = ''; P.gone = {};
   if (!quiet) draw();
 }

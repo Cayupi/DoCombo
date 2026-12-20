@@ -446,11 +446,12 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=17"></script>
+<script src="i18n.js?v=18"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=5"></script>
 <script src="combate/reglas.js?v=3"></script>
 <script src="combate/combate.js?v=7"></script>
+<script src="combate/optcombate.js?v=1"></script>
 <script src="combate/figuras.js?v=1"></script>
 <script src="combate/modelos.js?v=12"></script>
 <script src="online/salas.js?v=1"></script>
@@ -643,6 +644,26 @@ image.dec{pointer-events:none}
 </div>
 <div class="cgo"><button class="go" id="cgo">Iniciar la simulación</button><span class="sub">El combate se abre a pantalla completa, como en el juego. «Volver» te trae aquí sin perder la partida.</span></div>
 <p class="note">Elige un hechizo y toca una casilla azul para lanzarlo; las grises están a tu alcance pero algo tapa la línea de visión, y al pasar el ratón ves la zona en naranja. Los bloques de piedra y las criaturas cortan la línea de visión y el agua no se puede pisar pero deja ver. Sin hechizo elegido, pasa el ratón por una casilla verde para ver la ruta y los PM que cuesta, y tócala para moverte. Los hechizos sin daño se lanzan sobre ti al pulsarlos. Los muñecos no actúan: solo reciben golpes. Con «Colocar muñecos» puedes ponerlos donde quieras. Tus características y tus PA («PA disponibles» del optimizador) salen de la pestaña Daño, y tus PM y alcance de tu equipo si lo usas (si no, 6 PM), con los estados marcados. Cada golpe tira el jet y el crítico al azar. Atajos: barra espaciadora para pasar el turno, 1–9 para elegir hechizo y Esc para soltarlo.</p>
+</section>
+<section class="p" id="copt" style="margin-top:16px">
+<div class="top"><div><h2>Optimizador de combate</h2><div class="sub">Busca la mejor partida completa en este tablero: dónde empezar, cuándo moverte y qué hechizo lanzar en qué casilla, turno a turno. Usa el mapa, los muñecos y las opciones de arriba.</div></div><div class="kpi" id="cokpi"></div></div>
+<div class="g4">
+<div class="f"><label for="cotn">Turnos del combate</label><input id="cotn" type="number" min="1" max="10" value="2"></div>
+<div class="f"><label for="copat">Parar tras (s) sin mejora</label><input id="copat" type="number" min="3" max="600" value="15"></div>
+<div class="f"><label for="copop">Población</label><input id="copop" type="number" min="20" max="400" value="80"></div>
+<button class="btn pri" id="cobtn">Buscar la mejor partida</button>
+</div>
+<div class="tabs" style="margin:8px 0 0"><label class="chk"><input id="cost" type="checkbox" checked> Elegir también la casilla de inicio (fase de colocación)</label></div>
+<div class="obar"><span class="ost" id="coss"><i></i><span>Parado</span></span><button class="btn" id="costop" hidden>Detener</button></div>
+<div class="ometa"><span>Generación <b id="cogn">0</b></span><span>Partidas jugadas <b id="coev">0</b></span><span>Última mejora hace <b id="cosn">0 s</b></span><span>Tiempo <b id="cotm">0 s</b></span></div>
+<div class="prog" title="Tiempo sin mejora respecto al límite de parada"><i id="cobar"></i></div>
+<div id="coprog" class="sub" aria-live="polite" style="margin-top:6px">Pulsa «Buscar la mejor partida». Cada candidato se juega entero con el motor del Simulador.</div>
+<div id="cores"></div>
+<details><summary>Cómo funciona</summary>
+<p>Un algoritmo genético juega cientos de partidas por segundo con las mismas reglas que el Simulador (alcance, línea de visión, placaje, empujes, glifos, trampas, invocaciones, portales, recargas, usos por turno y por objetivo) y se queda con las que hacen más daño. Cada partida es una lista de acciones por turno: moverte a una casilla o lanzar un hechizo sobre una casilla; las que ya no se pueden hacer se saltan. Si todos los muñecos caen antes del último turno, cada turno que sobra cuenta como un 5 % más de daño.</p>
+<p>Para comparar partidas sin que mande la suerte, el daño usa el jet medio y reparte los críticos según su probabilidad. Al terminar, la mejor partida se juega 100 veces con azar real y ves la media y el rango. Los muñecos no actúan y tus invocaciones juegan solas.</p>
+<p>«Ver en el tablero» abre el combate con esa colocación y reproduce la partida acción por acción.</p>
+</details>
 </section>
 <div class="arena" id="carena" hidden role="dialog" aria-label="Combate">
 <header class="atop"><button class="abtn acls" id="ccls" title="Cambiar de clase" aria-label="Cambiar de clase"><span class="cico"></span></button><button class="abtn" id="cback">← Volver</button><b class="atit" id="ctit"></b><span class="asp"></span><button class="abtn" id="cplace" aria-pressed="false">Colocar muñecos</button><button class="abtn" id="crst">Reiniciar</button><button class="abtn" id="cmute" aria-pressed="true">Sonido: sí</button><button class="abtn" id="cfull" title="Pantalla completa">⛶</button></header>
@@ -1175,7 +1196,7 @@ function cReady(){if(!CB||!CB.prep)return;CB.pickF=null;if(cPlace)cPlaceMode(fal
 // acciones encadenadas como en Dofus: mientras se anima una acción, las siguientes se validan sobre el estado
 // previsto (CB.shadow = estado tras la cola) y se guardan en CB.Q; se ejecutan en orden al terminar cada animación
 function cAct(a){
-  if(!CB)return;
+  if(!CB||CB.auto)return;
   if(a.t==='cast'||a.t==='end'){CB.sel=null;cHover=null}
   if(CB.busy||(CB.Q&&CB.Q.length)){const sh=DCC.clone(cS()),r=DCC.apply(CB.E,sh,a);if(!r.ok){$('chint').textContent=WHY[r.why]||'';cDraw();return}
     CB.shadow=sh;(CB.Q||(CB.Q=[])).push(a);$('chint').textContent='';cDraw();return}
@@ -1188,6 +1209,67 @@ function cNext(){
   const a=CB.Q.shift();if(!CB.Q.length)CB.shadow=null;
   const r=DCC.apply(CB.E,CB.S,a);if(!r.ok){CB.Q=[];CB.shadow=null;$('chint').textContent=WHY[r.why]||'';return false}
   CB.played=true;cPlay(r.ev,a);return true
+}
+// --- optimizador de combate: algoritmo genético en un Web Worker (combate/optworker.js → optcombate.js) que juega partidas
+// completas con el motor del Simulador; aquí solo se arranca, se muestra el progreso y se reproduce la mejor en el tablero
+let CO=null;
+function coState(k,t){const e=$('coss');e.className='ost '+k;e.lastChild.textContent=t}
+const coCur=()=>CO?CO.el+(CO.paused||CO.done?0:performance.now()-CO.t0):0;
+function coPrep(){if(!MAP||MAP.k!==$('cmap').value){if(MAP){cFP=null;cHP=null}mapLoad($('cmap').value);$('cbd').setAttribute('viewBox',MAP.vb)}
+  $('cpa').value=Math.max(1,v('pa'))||12;const eq=$('ue').checked&&E?totals().t:null;$('cpm').value=eq?(eq[23]||6):6;$('cpo').value=eq?(eq[19]||0):0}
+function coRun(){
+  if(CO&&!CO.done){CO.paused=!CO.paused;if(CO.paused){CO.el+=performance.now()-CO.t0;CO.w.postMessage({t:'pause'});coState('pau','En pausa');$('cobtn').textContent='Reanudar'}else{CO.t0=performance.now();CO.w.postMessage({t:'resume'});coState('run','Ejecutándose');$('cobtn').textContent='Pausa'}return}
+  if(!H||!window.Worker)return;coPrep();
+  const cfg=cCfg(Math.random()*4294967296),T=Math.min(10,Math.max(1,v('cotn')||1)),pat=Math.min(600,Math.max(3,v('copat')||15))*1000;
+  const start=[...myStart()].map(k=>{const [x,y]=k.split(',').map(Number);return{x,y}}).filter(p=>!cfg.foes.some(f=>f.x===p.x&&f.y===p.y));
+  const o={T,pop:Math.min(400,Math.max(20,v('copop')||80)),pick:$('cost').checked,start};
+  const w=new Worker('combate/optworker.js?v=1');
+  CO={w,cfg,o,pat,el:0,t0:performance.now(),tImp:0,paused:false,done:false,tr:null,m:null,gen:0,evals:0,mk:MAP.k};const co=CO;
+  w.onmessage=e=>{if(CO!==co)return;const m=e.data;
+    if(m.t==='err'){coEnd('err');$('coprog').textContent=m.why==='sin hechizos'?'No hay hechizos utilizables con estos ajustes.':'Error del optimizador: '+m.why;return}
+    if(m.t==='prog'){co.gen=m.gen;co.evals=m.evals;if(m.tr){co.tr=m.tr;co.tImp=coCur();coRender()}
+      if(!co.stopping&&!co.paused&&co.gen>=30&&coCur()-co.tImp>=co.pat){co.stopping='end';w.postMessage({t:'stop'})}coUI()}
+    else if(m.t==='end'){co.tr=m.tr;co.m=m.m;coEnd(co.stopping||'end');coRender()}};
+  w.onerror=e=>{if(CO===co){coEnd('err');$('coprog').textContent='Error del optimizador: '+(e.message||'')}};
+  w.postMessage({t:'start',cfg,map:(window.DC_MAPAS||{})[MAP.k],mk:MAP.k,data:XD,o});
+  $('cobtn').textContent='Pausa';$('costop').hidden=false;coState('run','Ejecutándose');$('cores').innerHTML='';$('cokpi').innerHTML='';
+  clearInterval(coUI.t);coUI.t=setInterval(()=>{if(CO===co&&!co.done)coUI()},250);coUI();
+}
+function coStop(){if(!CO||CO.done)return;if(CO.paused){CO.paused=false;CO.t0=performance.now()}CO.stopping='stop';CO.w.postMessage({t:'stop'});$('coprog').textContent='Midiendo la mejor partida con azar real…'}
+function coEnd(why){const co=CO;if(!co.paused)co.el+=performance.now()-co.t0;co.paused=false;co.done=true;co.w.terminate();clearInterval(coUI.t);
+  $('cobtn').textContent='Buscar la mejor partida';$('costop').hidden=true;coState(why==='end'?'end':'',why==='end'?'Terminado':why==='stop'?'Detenido':'Error');coUI()}
+function coUI(){const co=CO;if(!co)return;const t=coCur(),s=t-co.tImp;
+  $('cogn').textContent=co.gen;$('coev').textContent=co.evals.toLocaleString();$('cotm').textContent=(t/1000).toFixed(t<1e4?1:0)+' s';$('cosn').textContent=(s/1000).toFixed(1)+' s';
+  $('cobar').style.width=(co.done?100:Math.min(100,s/co.pat*100)).toFixed(1)+'%';
+  if(co.stopping&&!co.done){$('coprog').textContent='Midiendo la mejor partida con azar real…';return}
+  if(co.tr)$('coprog').textContent=co.done?(co.stopping==='stop'?`Detenido a mano en la generación ${co.gen}`:`Terminado solo: ${(s/1000).toFixed(0)} s sin encontrar una partida mejor`)+` · ${co.evals.toLocaleString()} partidas jugadas`:`Mejor daño ${f1(co.tr.tot)} · se detendrá tras ${co.pat/1000} s sin mejora`}
+function coRender(){
+  const co=CO,tr=co&&co.tr;if(!tr){$('cores').innerHTML='';return}
+  const L=co.cfg.L,T=co.o.T,cell=(x,y)=>`casilla (${x}, ${y})`;
+  $('cokpi').innerHTML=`<div><b>${f1(tr.tot)}</b><span>Daño esperado</span></div>`+(co.m?`<div><b>${f1(co.m.mean)}</b><span>Media con azar real (${f1(co.m.p10)}–${f1(co.m.p90)})</span></div>`:'')+(tr.killT?`<div><b>${tr.killT}</b><span>Turno${tr.killT>1?'s':''} para acabar</span></div>`:'');
+  let h=`<li class="tn"><b>Colocación</b><span class="sub">empiezas en la ${cell(tr.hero.x,tr.hero.y)}</span></li>`,lt=-1;
+  const tn=u=>`<li class="tn"><b>Turno ${u+1}</b><span class="sub">${f1(tr.turns[u]||0)} de daño</span></li>`;
+  for(const s of tr.steps){
+    if(s.t!==lt){for(let u=lt+1;u<=s.t;u++)h+=tn(u);lt=s.t}
+    if(s.act.t==='move')h+=`<li><span class="ico" aria-hidden="true" style="display:grid;place-items:center;font-size:20px">👣</span><span><b>Moverte</b> <span class="sub">a la ${cell(s.x,s.y)} · ${s.pm0-s.pm} PM</span></span><span class="n">${s.dmg?'<b>'+f1(s.dmg)+'</b>':''}</span></li>`;
+    else{const o=L[s.i];h+=`<li><span class="ico" style="${o.wpn?itemBg(o.s.it,32):spIco(o.spr,o.ix)}"></span><span><b>${esc(o.s.n)}</b> <span class="sub">${o.g.ap} PA · ${s.self?'sobre ti':s.on?'sobre el muñeco '+s.on:'en la '+cell(s.x,s.y)}</span></span><span class="n"><b>${f1(s.dmg)}</b></span></li>`}
+  }
+  for(let u=lt+1;u<tr.turns.length;u++)h+=tn(u);
+  $('cores').innerHTML=`<ol class="combo">${h}</ol><div class="oact" style="margin-top:10px"><button class="btn pri" type="button" id="cobd">Ver en el tablero</button><span class="sub">Abre el combate con esta colocación y juega la partida acción por acción.</span></div>`;
+  $('cobd').addEventListener('click',coShow);
+}
+// reproduce la mejor partida en el tablero con el mismo azar «esperado» del optimizador (mismo daño que en la lista)
+async function coShow(){
+  const co=CO;if(!co||!co.tr)return;const tr=co.tr;
+  arena(true);
+  const cfg={...co.cfg,ctl:false,hero:{...co.cfg.hero,x:tr.hero.x,y:tr.hero.y}};
+  cStart(cfg);CB.key=curClass().id+'|'+v('lvl')+'|'+$('cmap').value;if(CB.prep){CB.prep=false;cLog('<span class="tn">Turno 1</span>');cDraw()}
+  const cb=CB;CB.auto=true;CB.R=DCG.expR();$('chint').textContent='Reproduciendo la mejor partida del optimizador…';
+  for(const a of tr.acts){
+    while(CB===cb&&CB.busy)await cWait(40);if(CB!==cb)return;
+    const r=DCC.apply(CB.E,CB.S,a,CB.R);if(!r.ok)continue;CB.played=true;await cPlay(r.ev,a);
+  }
+  if(CB===cb){CB.auto=false;$('chint').textContent='Fin de la partida del optimizador. Puedes seguir jugando desde aquí.';cDraw()}
 }
 function cPick(i){
   if(!CB)return;
@@ -1587,6 +1669,7 @@ $('cend').addEventListener('click',cEnd);
 function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;document.body.classList.toggle('arena-on',on);
   if(on){clsSync();cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
 $('cgo').addEventListener('click',()=>arena(true));
+$('cobtn').addEventListener('click',coRun);$('costop').addEventListener('click',coStop);
 $('nC').addEventListener('click',()=>{if(location.hash==='#combate')arena(true)});
 $('cback').addEventListener('click',()=>arena(false));
 $('sexsw').addEventListener('click',e=>{const b=e.target.closest('[data-sex]');if(!b)return;const sel=$('csex');if(sel.value!==b.dataset.sex){sel.value=b.dataset.sex;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}))}sexSync();if(!$('carena').hidden){$('ctit').textContent=CB?CB.cfg.sub||'':'';cDraw()}});
