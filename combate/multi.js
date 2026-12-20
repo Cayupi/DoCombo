@@ -21,7 +21,7 @@
 })(typeof self !== 'undefined' ? self : this, function (DCC) {
   'use strict';
   const X = DCC._, clone = DCC.clone;
-  const IDK = new Set(['to', 'on', 'src', 'by', 'follow', 'a', 'b', 'owner', 'who', 'with', 'act', 'id']);
+  const IDK = new Set(['to', 'on', 'src', 'by', 'follow', 'a', 'b', 'owner', 'who', 'with', 'act', 'id', 'via', 'from']);
   const NEUTRAL_D0 = { rp: [0, 0, 0, 0, 0], rf: [0, 0, 0, 0, 0], rc: 0, rm: 0, pj: false, hp: 0, sh: 0, er: 10, ren: 0, eh: 0 };
   // lo que es de cada jugador y no de la escena (se guarda en su puesto mientras no juega)
   const SEAT = ['pa', 'pm', 'act', 'heroPos', 'buffs', 'shs', 'cd', 'used', 'usedT', 'lock', 'rf', 'dT', 'tot', 'turns', 'nInv', 'portals', 'nPortal', 'walls', 'wallHit', 'marks', 'pmUsed'];

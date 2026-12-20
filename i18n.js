@@ -582,6 +582,8 @@ un efecto|an effect|un effet
 que se activa después|that triggers later|qui se déclenche plus tard
 se activa|triggers|se déclenche
 efecto retardado de|delayed effect of|effet retardé de
+intercepta el golpe a|intercepts the hit on|intercepte le coup sur
+el daño se reparte entre|the damage is shared among|les dommages sont partagés entre
 activa la|activates the|active la
 coloca una runa|places a rune|pose une rune
 coloca un glifo aura|places an aura glyph|pose un glyphe-aura

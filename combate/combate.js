@@ -289,9 +289,11 @@
       const melee = !c.proj && md(c.from, f) <= 1, { a, d: d1 } = atk(c, melee, f), foe = f.id[0] === 'f', d = foe ? d1 : f.d0 ? cl(f.d0) : DN(); d.eh = f.eh || 0;
       let [el, dm] = roll(c.R, eid, lo, hi, a, d, c.crit, melee, c.g, c.bo, dz, r0);
       if (c.proj) dm = Math.floor(dm * (100 + c.proj.bonus) / 100);
-      if (foe) damageFoe(c.S, f, dm, c.tinfo ? 'trig' : c.src.id === 'h' || c.src.id === c.S.act ? (c.depth ? 'sub' : null) : 'inv', c.ev, el, c.crit);
-      else hurtAlly(c.S, f, dm, c.ev, el, 'hit');
-      if (dm > 0) emit(c.S, f, dCodes(el, melee, team(f) === team(c.src)), { by: c.src.id, v: dm });
+      const codes = dCodes(el, melee, team(f) === team(c.src)), why = c.tinfo ? 'trig' : c.src.id === 'h' || c.src.id === c.S.act ? (c.depth ? 'sub' : null) : 'inv';
+      for (const [q, v] of preDmg(c, f, dm, codes)) {
+        if (q.id[0] === 'f') damageFoe(c.S, q, v, q === f ? why : 'trig', c.ev, el, c.crit); else hurtAlly(c.S, q, v, c.ev, el, 'hit');
+        if (v > 0) emit(c.S, q, codes, { by: c.src.id, v });
+      }
       c.hitAny = true;
       if (eid in STEAL || eid === BESTS) c.heal += Math.floor(dm / 2);
     }
@@ -363,7 +365,7 @@
     if (sa.slot && S.inv.filter(q => q.hp > 0 && q.slot).length >= E.maxInv) { c.ev.push({ k: 'nosum', why: 'limite', max: E.maxInv }); return }
     const q = { id: 'i' + (++S.nInv), mid: e[1], n: mo.n, x: p0.x, y: p0.y, sa, hp: sa.hp, slot: !!sa.slot, owner: 'h', gr: e[2] || 1, st: {}, combo: 0 };
     if (isBomb(q)) { q.bomb = 1; q.st[COMBO0] = -1 } else if (!sa.pm) q.fixed = 1; // las torretas (y otras invocaciones fijas) no se mueven
-    S.inv.push(q); c.ev.push({ k: 'summon', to: q.id, n: mo.n, hp: sa.hp, x: p0.x, y: p0.y, bomb: q.bomb || 0 });
+    S.inv.push(q); c.lastSum = q.id; c.ev.push({ k: 'summon', to: q.id, n: mo.n, hp: sa.hp, x: p0.x, y: p0.y, bomb: q.bomb || 0 });
   });
   on(Object.keys(SHL).map(Number), (c, e) => {
     const [eid, lo, hi, , dur, mask] = e;
@@ -486,6 +488,7 @@
     if (S.tb.length < n0) ev.push({ k: 'dispel', to: q.id, sid });
   }
   function healEnt(c, q, x, why) {
+    x = healMul(c.S, q, x);
     if (!(x > 0) || q.hp <= 0) return; const h0 = q.hp; q.hp = Math.min(hpMax(q), h0 + x);
     c.ev.push({ k: 'heal', to: q.id, v: q.hp - h0, want: x, why }); emit(c.S, q, ['H'], { v: q.hp - h0 });
   }
@@ -499,13 +502,18 @@
   function addTrig(c, e, ef) {
     const S = c.S, left = trigDur(e, ef), n = spName(c, c.sid);
     for (const [q] of targets(c, e)) {
-      S.tb.push({ id: ++S.nTb, on: q.id, src: c.src.id, sid: c.sid || 0, e: e.slice(0, 8), trig: trg(e).split('|'), left, n, k: 0 });
+      const tb = { id: ++S.nTb, on: q.id, src: c.src.id, sid: c.sid || 0, e: e.slice(0, 8), trig: trg(e).split('|'), left, n, k: 0 };
+      // modificadores del golpe (se aplican antes del daño o de la cura, no después): ver preDmg
+      if (PRE.has(e[0])) { tb.pre = 1; if (e[0] === 765 || e[0] === 1061) { tb.via = c.lastSum || c.src.id; if (c.lastSum) tb.left = -1 } }
+      S.tb.push(tb);
       if (!c.ev.some(x => x.k === 'trig' && x.to === q.id && x.n === n)) c.ev.push({ k: 'trig', to: q.id, n, left });
     }
   }
   function addDelay(c, e) {
     // las condiciones de estado ya se cumplieron al ponerlo (el estado puede haberse ido cuando vence)
     const m = e[5].split(',').filter(t => !/^[Ee]\d/.test(t)).join(',');
+    // muerte programada de la invocación que acaba de crear el hechizo («C» en el tooltip: la ejecuta la invocación)
+    if (e[0] === 141 && c.lastSum && e[5].split(',').includes('C')) { c.S.dly.push({ on: c.lastSum, src: c.src.id, sid: c.sid || 0, e: [141, 1, 0, 0, 0, 'a,A', 'P1', 0], left: e[7], n: spName(c, c.sid) }); return }
     for (const [q] of targets(c, e)) c.S.dly.push({ on: q.id, src: c.src.id, sid: c.sid || 0, e: [e[0], e[1], e[2], e[3], e[4], m, 'P1', 0], left: e[7], n: spName(c, c.sid) });
   }
   // resuelve los sucesos pendientes: cada buff disparable que coincide aplica su efecto (lanzado por quien lo puso,
@@ -516,7 +524,7 @@
     while (S.pend.length) {
       const p = S.pend.shift();
       for (const tb of S.tb.slice()) {
-        if (tb.busy || !S.tb.includes(tb)) continue;
+        if (tb.pre || tb.busy || !S.tb.includes(tb)) continue;
         if (p.src ? tb.src !== p.src : tb.on !== p.to) continue;
         if (!tb.trig.some(t => p.codes.includes(t))) continue;
         fireTb(c, tb, p);
@@ -544,6 +552,46 @@
     }
   }
 
+
+  // --- modificadores del golpe recibido (disparadores D…: no esperan al final, cambian el daño) ---
+  // 1163 daños sufridos × valor % · 265 −valor de daño recibido · 765 intercepta (el daño lo recibe quien lo puso, o la
+  // invocación que creó el hechizo: Mochila Animada, Albarrama) · 1061 reparte el daño a partes iguales entre los que
+  // tienen el buff del mismo hechizo y quien lo puso (Morral Animado) · 1159 curas recibidas × valor % (disparador H).
+  // Supuesto S26: el daño interceptado o repartido llega tal cual (sin volver a aplicar resistencias) y dispara los D
+  // de quien lo recibe; la intercepción no se encadena.
+  const PRE = new Set([1163, 265, 765, 1061, 1159]), SUMFCO = new Set([765, 1061, 141]);
+  const preOf = (S, q, codes) => S.tb.filter(t => t.pre && t.on === q.id && t.trig.some(k => codes.includes(k)) && (!t.via || ((byId(S, t.via) || {}).hp > 0)));
+  function preDmg(c, f, dm, codes) {
+    const S = c.S, L = preOf(S, f, codes); if (!L.length || dm <= 0) return [[f, dm]];
+    let x = dm;
+    for (const t of L) {
+      if (t.e[0] === 1163) x = Math.floor(x * t.e[1] / 100);
+      else if (t.e[0] === 265) x = Math.max(0, x - c.R.int(t.e[1], Math.max(t.e[1], t.e[2] || t.e[1])));
+    }
+    const live = id => { const q = byId(S, id); return q && q.hp > 0 ? q : null };
+    for (const t of L) if (t.e[0] === 765) {
+      const w = live(t.via); if (!w || w === f) continue;
+      c.ev.push({ k: 'intercept', to: w.id, from: f.id, v: x }); return [[w, x]];
+    }
+    for (const t of L) if (t.e[0] === 1061) {
+      const grp = [], seen = new Set();
+      for (const id of [t.via, ...S.tb.filter(u => u.pre && u.e[0] === 1061 && u.sid === t.sid && u.via === t.via).map(u => u.on)]) { const q = live(id); if (q && !seen.has(q.id)) { seen.add(q.id); grp.push(q) } }
+      if (!grp.includes(f)) grp.push(f);
+      if (grp.length < 2) break;
+      const part = Math.floor(x / grp.length), out = grp.map(q => [q, part]); out.find(o => o[0] === f)[1] += x - part * grp.length;
+      c.ev.push({ k: 'share', from: f.id, n: grp.length, v: x }); return out;
+    }
+    return [[f, x]];
+  }
+  function healMul(S, q, x) { for (const t of preOf(S, q, ['H'])) if (t.e[0] === 1159) x = Math.floor(x * t.e[1] / 100); return x }
+  // después del golpe: 1223 daña a los objetivos con un % del daño final que sufrió el portador · 2020 cura un % del daño
+  // sufrido · 2973 cura un % del daño ocasionado (con disparador D, el daño del suceso)
+  on([1223], (c, e) => {
+    const t = c.tinfo; if (!t || !(t.v > 0)) return; const v = Math.floor(t.v * e[1] / 100); if (v <= 0) return;
+    for (const [q] of targets(c, e)) { if (q.id[0] === 'f') damageFoe(c.S, q, v, 'trig', c.ev, null); else hurtAlly(c.S, q, v, c.ev, null, 'trig'); emit(c.S, q, ['D', 'XD'], { by: c.src.id, v }) }
+  });
+  on([2020, 2973], (c, e) => { const t = c.tinfo; if (!t || !(t.v > 0)) return; for (const [q] of targets(c, e)) healEnt(c, q, Math.floor(t.v * e[1] / 100), 'cura') });
+
   // --- contexto de un lanzamiento y ejecución de una lista de efectos ---
   function ctx(E, S, R, src, x, y, o) {
     const st0 = {}, p0 = {}; for (const q of ents(S)) { st0[q.id] = { ...stOf(q) }; p0[q.id] = { x: q.x, y: q.y } }
@@ -552,7 +600,10 @@
   }
   function run(c, ef) {
     for (const e of ef) {
-      if (e[9] || !gate(c, e[5] || '')) continue; // [9]: copia del tooltip («solo cliente»)
+      // [9]: copia del tooltip («solo cliente»). Excepción (S26): en un hechizo que invoca, la intercepción, el reparto y la
+      // muerte programada de la invocación solo están en el tooltip (Mochila y Morral Animados: el monstruo no tiene hechizos)
+      if (e[9] && !(SUMFCO.has(e[0]) && ef.some(x => !x[9] && SUMM.has(x[0])))) continue;
+      if (!gate(c, e[5] || '')) continue;
       if (trg(e)) { addTrig(c, e, ef); continue }
       if (e[7]) { addDelay(c, e); continue }
       const h = HANDLERS[e[0]]; if (h) h(c, e); if (FX[e[0]] && e[4] && c.depth) buffEff(c, e);
@@ -574,7 +625,7 @@
     c.moves = [];
     if (c.heal > 0) {
       const w = c.src.id === 'h' ? S.hero : c.src, mx = w.id === 'h' ? S.hero.hpMax : w.sa.hp, h0 = w.hp;
-      w.hp = Math.min(mx, h0 + c.heal); c.ev.push({ k: 'heal', to: w.id, v: w.hp - h0, want: c.heal }); c.heal = 0;
+      c.heal = healMul(S, w, c.heal); w.hp = Math.min(mx, h0 + c.heal); c.ev.push({ k: 'heal', to: w.id, v: w.hp - h0, want: c.heal }); c.heal = 0;
       if (w.hp > h0) emit(S, w, ['H'], { v: w.hp - h0 });
     }
     flush(c);
