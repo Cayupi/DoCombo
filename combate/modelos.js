@@ -15,7 +15,7 @@
   const K = 0.44; // unidades del mundo -> unidades del tablero SVG
   const JC = {}, DATA = {}, PK = {}, ST = {}, LIVE = [], TX = {};
   let FXI = null, GL = null, BOARD = null, FRONT = null, CV = null, GEN = 0, CUR = null;
-  const RM = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RMQ = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null, RM = () => !!(RMQ && RMQ.matches);
   const now = () => performance.now();
   const getJ = (u, g = GEN) => JC[u] || (JC[u] = fetch(base + u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json() }).then(j => (g === GEN && (DATA[u] = j), j)));
   // binarios comprimidos con gzip (.gz): se descomprimen en el navegador si el servidor no lo ha hecho ya
@@ -68,38 +68,57 @@
     const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o };
     try {
       const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
-      const L = n => gl.getAttribLocation(pr, n), buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(L('p')); gl.vertexAttribPointer(L('p'), 2, gl.FLOAT, false, 48, 0);
-      gl.enableVertexAttribArray(L('uv')); gl.vertexAttribPointer(L('uv'), 2, gl.FLOAT, false, 48, 8);
-      gl.enableVertexAttribArray(L('c')); gl.vertexAttribPointer(L('c'), 4, gl.FLOAT, false, 48, 16);
-      gl.enableVertexAttribArray(L('d')); gl.vertexAttribPointer(L('d'), 4, gl.FLOAT, false, 48, 32);
+      const L = n => gl.getAttribLocation(pr, n), buf = gl.createBuffer(), at = [[L('p'), 2, 0], [L('uv'), 2, 8], [L('c'), 4, 16], [L('d'), 4, 32]];
+      for (const [l] of at) gl.enableVertexAttribArray(l);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      GL = { gl, c, uT: gl.getUniformLocation(pr, 'T'), uR: gl.getUniformLocation(pr, 'R'), w2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext };
+      GL = { gl, c, buf, at, vb: null, uT: gl.getUniformLocation(pr, 'T'), uR: gl.getUniformLocation(pr, 'R'), w2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext };
       c.className = 'dcocv';
       c.style.cssText = 'position:absolute;pointer-events:none;z-index:1';
     } catch (e) { console.warn('DCO WebGL', e); GL = false }
     return GL;
   }
+  // texturas: la imagen se decodifica fuera del hilo principal (createImageBitmap) y se sube a la GPU desde tick(),
+  // como mucho una por fotograma, para que cargar los efectos de un hechizo no congele el combate
+  const TXQ = [];
   function tex(u) {
     if (TX[u]) return TX[u];
     const T = TX[u] = { ok: false, t: null }, g0 = GEN;
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => {
-      if (g0 !== GEN) return;
-      const { gl, w2 } = GL; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const done = im => { if (g0 === GEN) TXQ.push({ T, im }) };
+    if (typeof createImageBitmap === 'function') fetch(base + u).then(r => r.ok ? r.blob() : Promise.reject(u)).then(b => createImageBitmap(b, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })).then(done).catch(() => old());
+    else old();
+    function old() { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => done(im); im.src = base + u }
+    return T;
+  }
+  function upload(budget) { // sube texturas pendientes sin pasar de ~budget ms por fotograma (siempre al menos una)
+    const t0 = now();
+    while (TXQ.length && GL) {
+      const { T, im } = TXQ.shift(), { gl, w2 } = GL, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !(typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)); // el ImageBitmap ya viene premultiplicado
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
       const pot = n => (n & (n - 1)) === 0, mip = w2 || (pot(im.width) && pot(im.height));
       if (mip) gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      T.t = t; T.ok = true;
-    };
-    im.src = base + u;
-    return T;
+      if (im.close) im.close();
+      T.t = t; T.ok = true; dirty = true; SIG = '';
+      if (now() - t0 > budget) break;
+    }
   }
+  // dibujo: o bien un búfer ya subido (geometría cacheada) o vértices sueltos (retratos)
+  function bindVB(vb) { const { gl, at } = GL; if (GL.vb === vb) return; gl.bindBuffer(gl.ARRAY_BUFFER, vb); for (const [l, n, o] of at) gl.vertexAttribPointer(l, n, gl.FLOAT, false, 48, o); GL.vb = vb }
+  function drawArr(v) { const { gl } = GL; bindVB(GL.buf); gl.bufferData(gl.ARRAY_BUFFER, v instanceof Float32Array ? v : new Float32Array(v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, v.length / 12) }
+  // geometría de un fotograma (en coordenadas del modelo): se monta una vez y se queda en la GPU; cada fotograma
+  // posterior solo cambia la posición/escala (uniforme T). ck distingue paquetes con distinto color/piezas
+  const VBS = []; const PKID = new WeakMap(); let PKN = 0;
+  function geo(A, f, ctx, ck) {
+    const C = A._gc || (A._gc = {}), L = C[ck] || (C[ck] = []);
+    if (L[f]) return L[f];
+    ctx.out = []; build(A, f, ctx);
+    const { gl } = GL;
+    return (L[f] = ctx.out.filter(b => b.v.length).map(b => { const vb = gl.createBuffer(); bindVB(vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STATIC_DRAW); VBS.push(vb); return { tk: b.tk, vb, n: b.v.length / 12 } }));
+  }
+  const ckOf = pk => { let k = PKID.get(pk); if (!k) PKID.set(pk, k = 'p' + (++PKN)); return k };
 
   // ---------- datos ----------
   // malla: g/<id>.json (partes) + g/<id>.dat.gz (Float32 x,y | Uint16 u,v por vértice; Uint16 índices) + g/<id>.webp
@@ -155,6 +174,8 @@
   // efectos de los hechizos de la clase: se cargan en segundo plano, de 4 en 4
   function preFx(C) {
     const g0 = GEN, Q = [];
+    // primero las animaciones de ataque de cada hechizo (antes solo se pedían al lanzarlo: pausa de hasta 2,5 s), luego los efectos
+    for (const P of Object.values(C.sp)) for (const p of P) if (p[0] === 'a' && C.an[p[1]]) for (const d of (C.an[p[1] + 'D'] ? [C.an[p[1] + 'D']] : [1, 5])) Q.push([C.an[p[1]], d]);
     for (const P of Object.values(C.sp)) for (const p of P) if (p[0] !== 'a') { const dirs = (FXI && FXI.fx[p[1]]) || []; for (const d of dirs) Q.push([p[1] + '/FX', d]) }
     const seen = new Set(), L = Q.filter(([a, d]) => !seen.has(a + d) && seen.add(a + d));
     const run = () => { if (g0 !== GEN || !L.length) return; const [a, d] = L.shift(); animOf(a, d).catch(() => null).then(run) };
@@ -163,7 +184,8 @@
   // olvida todo (mallas, animaciones, texturas) al salir del simulador
   function unload() {
     GEN++; CUR = null;
-    if (GL) { for (const k in TX) if (TX[k].t) GL.gl.deleteTexture(TX[k].t); const { gl } = GL; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
+    if (GL) { for (const k in TX) if (TX[k].t) GL.gl.deleteTexture(TX[k].t); const { gl } = GL; for (const b of VBS) gl.deleteBuffer(b); VBS.length = 0; GL.vb = null; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) }
+    for (const q of TXQ) if (q.im.close) q.im.close(); TXQ.length = 0; SIG = '';
     for (const o of [JC, DATA, PK, TX, GEO, AN]) for (const k in o) delete o[k];
     for (const k in ST) ST[k].pk = null;
     LIVE.length = 0; FXI = null; if (FRONT) FRONT.textContent = ''; dirty = false;
@@ -284,6 +306,7 @@
   function svg(key) { return has(key) ? `<g class="dco" data-key="${key}"></g>` : '' }
   function fxSvg() { return '' }
   // tras pintar el tablero: lo que va después del primer personaje pasa a la capa frontal, encima del lienzo
+  let ANCS = [], LAY = null, SIG = '', RO = null, LAYT = 0;
   function after(svgEl) {
     BOARD = svgEl; if (!GL || !svgEl) return;
     const host = svgEl.parentNode; if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -292,48 +315,70 @@
       FRONT = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); FRONT.id = 'cbdf'; FRONT.setAttribute('aria-hidden', 'true');
       FRONT.style.cssText = 'position:absolute;pointer-events:none;z-index:2;overflow:visible'; host.appendChild(FRONT);
     }
+    if (typeof ResizeObserver !== 'undefined' && (!RO || RO.el !== svgEl)) { if (RO) RO.disconnect(); RO = new ResizeObserver(() => { LAY = null }); RO.el = svgEl; RO.observe(svgEl); RO.observe(host) }
     FRONT.setAttribute('viewBox', svgEl.getAttribute('viewBox')); const par = svgEl.getAttribute('preserveAspectRatio'); par ? FRONT.setAttribute('preserveAspectRatio', par) : FRONT.removeAttribute('preserveAspectRatio');
-    FRONT.textContent = ''; place();
-    const anc = svgEl.querySelector('.dco'); if (!anc) return;
+    FRONT.textContent = ''; LAY = null; SIG = '';
+    ANCS = [...svgEl.querySelectorAll('.dco')];
+    const anc = ANCS[0]; if (!anc) return;
     let top = anc; while (top.parentNode !== svgEl) top = top.parentNode;
     for (let n = top.nextElementSibling; n; n = n.nextElementSibling) { FRONT.appendChild(n.cloneNode(true)); n.style.visibility = 'hidden' }
   }
-  function place() {
-    const s = BOARD, r = s.getBoundingClientRect(), hr = s.parentNode.getBoundingClientRect(), hp = s.parentNode;
+  // medidas del tablero (fuerzan un cálculo de diseño): solo tras repintar el tablero, al cambiar de tamaño o desplazar,
+  // y como red de seguridad cada medio segundo; antes se medía varias veces en cada fotograma
+  function lay() {
+    if (LAY && now() - LAYT < 500) return LAY;
+    const s = BOARD, hp = s.parentNode, r = s.getBoundingClientRect(), hr = hp.getBoundingClientRect(), m = s.getScreenCTM(); if (!m) return null;
     const l = (r.left - hr.left - hp.clientLeft + hp.scrollLeft) + 'px', t = (r.top - hr.top - hp.clientTop + hp.scrollTop) + 'px', w = r.width + 'px', h = r.height + 'px';
     for (const e of [GL.c, FRONT]) if (e && (e.style.left !== l || e.style.top !== t || e.style.width !== w || e.style.height !== h)) Object.assign(e.style, { left: l, top: t, width: w, height: h });
+    const old = LAY; LAY = { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e - r.left, f: m.f - r.top, w: r.width, h: r.height }; LAYT = now();
+    if (!old || old.a !== LAY.a || old.e !== LAY.e || old.f !== LAY.f || old.w !== LAY.w || old.h !== LAY.h) SIG = '';
+    return LAY;
+  }
+  if (typeof addEventListener !== 'undefined') { const inv = () => { LAY = null }; addEventListener('resize', inv); addEventListener('scroll', inv, { capture: true, passive: true }); addEventListener('fullscreenchange', inv) }
+  // posición de un ancla en unidades del tablero sin medir el diseño: se componen las transformaciones SVG de sus padres
+  function userPos(el) {
+    let x = 0, y = 0, sc = 1;
+    for (let e = el; e && e !== BOARD; e = e.parentNode) {
+      const tl = e.transform && e.transform.baseVal; if (!tl) continue;
+      for (let i = tl.numberOfItems - 1; i >= 0; i--) { const m = tl.getItem(i).matrix, nx = m.a * x + m.c * y + m.e; y = m.b * x + m.d * y + m.f; x = nx; sc *= m.a }
+    }
+    return [x, y, sc];
   }
   let dirty = false;
   function render() {
     if (!GL || !BOARD || !BOARD.isConnected) return;
     const { gl, c } = GL, t = now();
     for (let i = LIVE.length - 1; i >= 0; i--) if (t >= LIVE[i].end) LIVE.splice(i, 1);
-    const ancs = [...BOARD.querySelectorAll('.dco')].filter(a => ST[a.dataset.key] && ST[a.dataset.key].pk);
     const fx = LIVE.filter(L => t >= L.t0);
-    if (!ancs.length && !fx.length) { if (dirty) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); dirty = false } return }
-    place();
-    const dpr = Math.min(2, window.devicePixelRatio || 1), bb = BOARD.getBoundingClientRect(), W = Math.round(bb.width * dpr), H = Math.round(bb.height * dpr);
+    const ancs = ANCS.filter(a => a.isConnected && ST[a.dataset.key] && ST[a.dataset.key].pk);
+    if (!ancs.length && !fx.length) { if (dirty) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); dirty = false; SIG = '' } return }
+    const Ly = lay(); if (!Ly) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(Ly.w * dpr), H = Math.round(Ly.h * dpr);
+    // qué se va a dibujar; si nada cambió desde el último fotograma (los modelos van a 25-30 fps y la pantalla a 60+) no se repinta
+    const acts = [], fxs = [];
+    for (const a of ancs) { const k = a.dataset.key, S = ST[k], C = cur(k); if (!C) continue; const [x, y, sc] = userPos(a); acts.push({ S, C, x, y, sc }) }
+    acts.sort((p, q) => p.y - q.y);
+    for (const L of fx) { const F = animNow(L.path, L.d); if (F) fxs.push({ L, F, f: Math.min(F.n - 1, Math.floor((t - L.t0) * 30 / 1000)) }) }
+    let sig = W + 'x' + H + '|' + TXQ.length;
+    for (const o of acts) sig += '|' + ckOf(o.S.pk) + (o.C.A._id || (o.C.A._id = ++PKN)) + ':' + o.C.f + '@' + o.x.toFixed(1) + ',' + o.y.toFixed(1) + (flip(o.S.dir) ? 'f' : '') + o.sc;
+    for (const o of fxs) sig += '|' + o.L.path + o.L.d + ':' + o.f + '@' + o.L.x + ',' + o.L.y;
+    if (sig === SIG) return;
+    SIG = sig;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
     gl.uniform2f(GL.uR, W, H);
-    const br = BOARD.getBoundingClientRect(), bm = BOARD.getScreenCTM(); if (!bm) return;
-    const toPx = (m, x, y) => [((m.a * x + m.c * y + m.e) - br.left) * dpr, ((m.b * x + m.d * y + m.f) - br.top) * dpr, m.a * dpr];
-    const one = (A, f, ctx, px, fl) => {
-      ctx.out = []; build(A, f, ctx);
-      gl.uniform4f(GL.uT, px[0], px[1], (fl ? -1 : 1) * K * px[2], K * px[2]);
-      for (const b of ctx.out) {
-        const T = TX[b.tk]; if (!T || !T.ok || !b.v.length) continue;
-        gl.bindTexture(gl.TEXTURE_2D, T.t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 12);
-      }
+    const px = (x, y) => [(Ly.a * x + Ly.c * y + Ly.e) * dpr, (Ly.b * x + Ly.d * y + Ly.f) * dpr];
+    let miss = false;
+    const one = (A, f, ctx, ck, p, s, fl) => {
+      gl.uniform4f(GL.uT, p[0], p[1], (fl ? -1 : 1) * K * s, K * s);
+      for (const b of geo(A, f, ctx, ck)) { const T = TX[b.tk]; if (!T || !T.ok) { miss = true; continue } bindVB(b.vb); gl.bindTexture(gl.TEXTURE_2D, T.t); gl.drawArrays(gl.TRIANGLES, 0, b.n) }
     };
-    const fxOne = L => { const F = animNow(L.path, L.d); if (!F) return; one(F, Math.min(F.n - 1, Math.floor((t - L.t0) * 30 / 1000)), { idx: {}, colors: null }, toPx(bm, L.x, L.y), false) };
-    for (const L of fx) if (L.bg) fxOne(L);
-    const acts = ancs.map(a => ({ a, m: a.getScreenCTM() })).filter(o => o.m).sort((p, q) => p.m.f - q.m.f);
-    for (const { a, m } of acts) {
-      const S = ST[a.dataset.key], C = cur(a.dataset.key); if (!C) continue;
-      one(C.A, C.f, { idx: S.pk.idx, colors: S.pk.colors }, toPx(m, 0, 0).map((v, i) => i === 2 ? m.a * dpr * (S.sc || 1) : v), flip(S.dir));
-    }
-    for (const L of fx) if (!L.bg) fxOne(L);
+    const FXC = { idx: {}, colors: null }, sB = Ly.a * dpr;
+    const fxOne = o => one(o.F, o.f, FXC, 'fx', px(o.L.x, o.L.y), sB, false);
+    for (const o of fxs) if (o.L.bg) fxOne(o);
+    for (const o of acts) one(o.C.A, o.C.f, { idx: o.S.pk.idx, colors: o.S.pk.colors }, ckOf(o.S.pk), px(o.x, o.y), sB * o.sc * (o.S.sc || 1), flip(o.S.dir));
+    for (const o of fxs) if (!o.L.bg) fxOne(o);
+    if (miss) SIG = ''; // falta una textura: se vuelve a pintar cuando llegue
   }
   // retrato para la fila de turnos: un fotograma quieto (mirando abajo-derecha) del modelo, encuadrado de medio cuerpo arriba
   const SNQ = [], SN = 128;
@@ -352,12 +397,14 @@
       const sc = Math.min(SN / (show * 1.06), SN / ((x1 - x0) * 1.06));
       c.width = SN; c.height = SN; gl.viewport(0, 0, SN, SN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(GL.uR, SN, SN); gl.uniform4f(GL.uT, SN / 2 - sc * (x0 + x1) / 2, sc * (y1 + show * .03), sc, sc);
-      for (const b of ctx.out) { gl.bindTexture(gl.TEXTURE_2D, TX[b.tk].t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 12) }
+      for (const b of ctx.out) { gl.bindTexture(gl.TEXTURE_2D, TX[b.tk].t); drawArr(b.v) }
       const o = document.createElement('canvas'); o.width = o.height = SN; o.getContext('2d').drawImage(c, 0, 0);
-      m.snapU = o.toDataURL('image/png'); SNQ.splice(i, 1); dirty = true; r(m.snapU);
+      m.snapU = o.toDataURL('image/png'); SNQ.splice(i, 1); dirty = true; SIG = ''; r(m.snapU);
+      break; // un retrato por fotograma: leer píxeles de la GPU detiene el dibujo
     }
   }
   function tick() {
+    try { upload(4) } catch (e) { console.warn('DCO tex', e) }
     try { doSnaps() } catch (e) { console.warn('DCO snap', e) }
     try { render() } catch (e) { console.warn('DCO', e) }
     requestAnimationFrame(tick);

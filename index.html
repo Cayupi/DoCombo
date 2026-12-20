@@ -459,7 +459,7 @@ image.dec{pointer-events:none}
 <script src="combate/multi.js?v=3"></script>
 <script src="combate/optcombate.js?v=1"></script>
 <script src="combate/figuras.js?v=1"></script>
-<script src="combate/modelos.js?v=13"></script>
+<script src="combate/modelos.js?v=14"></script>
 <script src="online/salas.js?v=3"></script>
 </head>
 <body>
@@ -1327,39 +1327,56 @@ function cFx(p,cells,col,crit){
 let AC=null,cMute=localStorage.getItem('docombo-mute')==='1';
 function snd(k){
   if(cMute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+  if(AC.state==='suspended')AC.resume().catch(()=>{});
   const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);
   const P={cast:['triangle',520,880,.12,.08],hit:['sine',160,55,.18,.25],crit:['square',660,1320,.22,.09],push:['sine',90,40,.25,.3],turn:['sine',660,660,.35,.07],buff:['triangle',440,990,.3,.08]}[k]||['sine',440,440,.1,.05];
   o.type=P[0];o.frequency.setValueAtTime(P[1],t);o.frequency.exponentialRampToValueAtTime(P[2],t+P[3]);
   g.gain.setValueAtTime(P[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+P[3]);o.start(t);o.stop(t+P[3]+.02);
 }
 const ELC=['#bdbdbd','#c08a4a','#ff6a3d','#5aa9ff','#5fd17a'];
+// tablero incremental (fluidez): la capa de casillas (#cbs) se crea una vez por mapa y luego solo cambian las clases de las
+// casillas que difieren; el resto (marcas, muñecos, cifras…) se rehace solo si su marcado cambió. Antes cada cDraw
+// (cada casilla al pasar el ratón o al andar) rehacía todo el SVG y obligaba a recalcular estilos y diseño de cientos de nodos
+let cBK=null,cBR=null,cCE=null;
+function cBoard(base,CLS,PCV,rest){
+  const svg=$('cbd'),ck=MAP.k+'|'+MAP.vb+'|'+(MAP.dec?MAP.dec.src:'');
+  if(cBK!==ck||!svg.firstChild||svg.firstChild.id!=='cbs'){let st='';
+    if(MAP.dec)st+=`<image class="dec" href="${MAP.dec.src}" x="${MAP.dec.x}" y="${MAP.dec.y}" width="${MAP.dec.w}" height="${MAP.dec.h}" preserveAspectRatio="none"/>`;
+    else for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y);
+      if(!MAP.cells.has((x+1)+','+y))st+=`<polygon class="plR" points="${X+TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X+TW/2},${Y+18}"/>`;
+      if(!MAP.cells.has(x+','+(y+1)))st+=`<polygon class="plL" points="${X-TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X-TW/2},${Y+18}"/>`}
+    for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y),t=MAP.G.type(x,y);
+      if(t===2||MAP.dec&&t===3)continue;
+      st+=t===3?`<polygon class="pond" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`:`<polygon class="cell" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`}
+    svg.innerHTML=`<g id="cbs">${base}${st}<text id="cbpc" class="pc" text-anchor="middle"></text></g>`;cBK=ck;cBR=null;cCE=new Map();
+    for(const el of svg.querySelectorAll('#cbs polygon[data-x]'))cCE.set(el.dataset.x+','+el.dataset.y,el)}
+  for(const [k,el] of cCE){const c=CLS.get(k)||'cell';if(el._c!==c){el.setAttribute('class',c);el._c=c}}
+  const pc=$('cbpc');if(PCV){if(pc._v!==PCV.join()){pc.setAttribute('x',PCV[0]);pc.setAttribute('y',PCV[1]);pc.textContent=PCV[2];pc._v=PCV.join()}}else if(pc._v){pc.textContent='';pc._v=''}
+  if(rest!==cBR){while(svg.lastChild&&svg.lastChild.id!=='cbs')svg.lastChild.remove();svg.insertAdjacentHTML('beforeend',rest);cBR=rest;DCO.after(svg)}
+}
+// cambia innerHTML solo si el marcado es distinto (barra de hechizos, fila de turnos, estados: se repintaban en cada cDraw)
+function setH(el,h){if(el._h!==h){el.innerHTML=h;el._h=h}}
 function cDraw(){
   if(!CB)return;const S=CB.S,P=cS(),E2=CB.E,ME=cMe(),sel=CB.sel!==null?CB.L[CB.sel]:null;let h='';
   let zc=new Set();
   let PV=null;
   if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(!DCC.whyAt(E2,P,sel,hx,hy)){const zs=sel.g.e.filter(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6||e[0]===950||e[0] in MARK)).map(e=>e[6]||'P1');for(const z of zs.length?[...new Set(zs)]:['P1'])for(const [x,y] of DCM.zone(z,hx,hy,ME.x,ME.y,MAP.G))zc.add(x+','+y);PV=DCC.preview(E2,P,CB.sel,hx,hy)}}
-  const RE=sel||cPlace||CB.prep||(CB.mp&&CB.mp.prepOn())?null:DCC.reach(E2,P);let ed='';
+  const RE=sel||cPlace||CB.prep||(CB.mp&&CB.mp.prepOn())?null:DCC.reach(E2,P);const CLS=new Map();let PCV=null;
   // ruta prevista hasta la casilla bajo el cursor (verde intenso) y casillas de alcance: azul si se puede lanzar, gris si algo tapa
   let PT=new Map(),PL=null;if(RE&&cHover&&RE.has(cHover)){let n=0;for(let q=RE.get(cHover);q.prev;q=q.prev)n++;PL=RE.get(cHover);let k=n;for(let q=PL;q.prev;q=q.prev)PT.set(q.x+','+q.y,k--)}
   const RC=sel?new Map(DCM.rangeCells(MAP.G,ME,sel.g,P.act?0:P.hero.po,ent,ent).map(c=>[c.x+','+c.y,c.ok&&!DCC.whyAt(E2,P,sel,c.x,c.y)])):null;
-  if(MAP.dec)ed+=`<image class="dec" href="${MAP.dec.src}" x="${MAP.dec.x}" y="${MAP.dec.y}" width="${MAP.dec.w}" height="${MAP.dec.h}" preserveAspectRatio="none"/>`;
-  else for(const k of MAP.cells){const [x,y]=k.split(',').map(Number),[X,Y]=iso(x,y);
-    if(!MAP.cells.has((x+1)+','+y))ed+=`<polygon class="plR" points="${X+TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X+TW/2},${Y+18}"/>`;
-    if(!MAP.cells.has(x+','+(y+1)))ed+=`<polygon class="plL" points="${X-TW/2},${Y} ${X},${Y+TH/2} ${X},${Y+TH/2+18} ${X-TW/2},${Y+18}"/>`}
-  h+=ed;
+  // las casillas se crean una sola vez por mapa (cBoard); aquí solo se calcula la clase de cada una y se cambia la que difiere
   for(const k of MAP.cells){const [x,y]=k.split(',').map(Number);
     const [X,Y]=iso(x,y),dd=md(ME,{x,y}),foe=S.foes.some(f=>f.hp>0&&f.x===x&&f.y===y),me=!dd;let c='cell'+((x+y)%2?' alt':'')+(MAP.dec?' dc':'');
-    if(MAP.G.type(x,y)===2)continue;
-    if(MAP.dec&&MAP.G.type(x,y)===3)continue;
-    if(MAP.G.type(x,y)===3){h+=`<polygon class="pond" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;continue}
+    if(MAP.G.type(x,y)===2||MAP.G.type(x,y)===3)continue;
     const sp=!CB.played||(CB.mp&&CB.mp.prepOn());if(sp&&MAP.st.R.has(k))c+=' sR';else if(sp&&MAP.st.B.has(k))c+=' sB';
     if(CB.mp&&CB.mp.prepOn()){if(CB.mp.starts().has(k)&&!occ(x,y))c+=' pl'}
     else if(CB.prep&&!cPlace){if(CB.pickF!=null){const pf=S.foes[CB.pickF];if(pf&&pf.x===x&&pf.y===y)c+=' pk';else if(!occ(x,y))c+=' pl'}else if(myStart().has(k)&&!occ(x,y))c+=' pl'}
     else if(cPlace){const fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(cPk<0){if(me)c+=' pk';else if(!occ(x,y)&&(!myStart().size||myStart().has(k)))c+=' pl'}else if(fi===cPk)c+=' pk';else if(!occ(x,y))c+=' pl'}
     else if(sel){if(RC.get(k))c+=' rg'+(foe?' ok':'');else if(RC.has(k))c+=' rgx'}else if(!me&&RE&&RE.has(k))c+=' mv'+(PT.has(k)?' pth':'');
     if(zc.has(k))c+=' zn';
-    h+=`<polygon class="${c}" data-x="${x}" data-y="${y}" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;
-    if(PL&&PT.get(k)===PT.size){const used=P.pm-PL.pm;h+=`<text class="pc" x="${X}" y="${Y+5}" text-anchor="middle">${used} PM${P.pa-PL.pa?' · -'+(P.pa-PL.pa)+' PA':''}</text>`}
+    CLS.set(k,c);
+    if(PL&&PT.get(k)===PT.size){const used=P.pm-PL.pm;PCV=[X,Y+5,`${used} PM${P.pa-PL.pa?' · -'+(P.pa-PL.pa)+' PA':''}`]}
   }
   for(const mk of S.marks)for(const [x,y] of mk.cells){if(!MAP.G.walk(x,y))continue;const [X,Y]=iso(x,y);h+=`<polygon class="mk ${mk.k==='trampa'?'tr':mk.k==='runa'?'ru':mk.k==='aura'?'au':'gl'}" points="${X},${Y-TH/2+3} ${X+TW/2-5},${Y} ${X},${Y+TH/2-3} ${X-TW/2+5},${Y}"><title>${esc((mk.k==='runa'?'Runa: ':mk.k==='aura'?'Glifo aura: ':'')+mk.n)}</title></polygon>`}
   // muros del Tymador (color del tipo de bomba) y portales del Selotrop (azul activo, gris desactivado)
@@ -1382,18 +1399,18 @@ function cDraw(){
   const rg=([a,b])=>f1(a)+(b>a?'–'+f1(b):'');
   for(const q of S.inv)if(q.bomb&&q.hp>0){const [X,Y]=iso(q.x,q.y);h+=`<text class="cmb" x="${X}" y="${Y-40}" text-anchor="middle">Combo ${Math.round((q.combo||0)/20)}</text>`}
   if(PV)for(const id in PV){const f=S.foes.find(q=>q.id===id),p=PV[id];if(!f)continue;const [X,Y]=iso(f.x,f.y),two=p.p>0;h+=`<g class="prv"><title>Daño esperado ${f1(p.exp)}</title><rect x="${X-56}" y="${Y-(two?118:102)}" width="112" height="${two?38:22}" rx="6"/><text x="${X}" y="${Y-(two?102:86)}" text-anchor="middle">${rg(p.n)}</text>${two?`<text class="pc2" x="${X}" y="${Y-86}" text-anchor="middle">crítico ${rg(p.c)}</text>`:''}</g>`}
-  $('cbd').innerHTML=base+h+DCO.fxSvg(false)+FQ.join('');FQ=[];DCO.after($('cbd'));
+  cBoard(base,CLS,PCV,h+DCO.fxSvg(false)+FQ.join(''));FQ=[];
   const cSh=()=>DCC.shieldTot(S);
   {const who=S.act?ME:null,hp=who?who.hp:S.hero.hp,mx=who?who.sa.hp:S.hero.hpMax;$('cmed').style.setProperty('--hp',Math.max(0,Math.min(1,hp/Math.max(1,mx))).toFixed(3));$('cmed').classList.toggle('sh',!who&&cSh()>0);$('cmed').setAttribute('aria-label',`${f1(hp)} de ${f1(mx)} PV`)}
   const pImg=k=>{const u=DCO.snapUrl(k);if(u)return `<img src="${u}" alt="">`;const q=k+'|'+CB.cfg.cls+'|'+CB.cfg.sex;if(DCO.has(k)&&!cSnapQ.has(q)){cSnapQ.add(q);DCO.snap(k).then(u=>{if(u&&CB)cDraw()})}return null};
   const PP={m:pImg('h')||DCF.mini(CB.cfg.cls),i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};
   const tlI=(cls,pp,lbl,pc)=>`<li class="${cls}" title="${esc(lbl)}"><span class="pp">${pp}</span><span class="hb"><i style="width:${(100*Math.max(0,pc)).toFixed(1)}%"></i></span><span class="vh">${esc(lbl)}</span></li>`;
-  $('cend').textContent=CB.mp&&CB.mp.prepOn()?(CB.mp.rdMe()?'Preparado ✓':'Estoy listo'):CB.prep?'Empezar combate':CB.mp&&!CB.mp.mine()?(CB.mp.C.win?'Partida terminada':'Turno rival'):'Fin del turno';$('cend').disabled=!!(CB.mp&&!CB.mp.mine()&&!CB.mp.prepOn());if(CB.mp)$('ctl').innerHTML=CB.mp.tl();else $('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',(pImg(cMK(q.id))||PP.i),q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i+(f.hp>0?' · '+DCC.apOf(CB.E,S,f).pa+' PA · '+DCC.apOf(CB.E,S,f).pm+' PM':''),f.hp/f.hp0)).join('');
+  $('cend').textContent=CB.mp&&CB.mp.prepOn()?(CB.mp.rdMe()?'Preparado ✓':'Estoy listo'):CB.prep?'Empezar combate':CB.mp&&!CB.mp.mine()?(CB.mp.C.win?'Partida terminada':'Turno rival'):'Fin del turno';$('cend').disabled=!!(CB.mp&&!CB.mp.mine()&&!CB.mp.prepOn());if(CB.mp)setH($('ctl'),CB.mp.tl());else setH($('ctl'),`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',(pImg(cMK(q.id))||PP.i),q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i+(f.hp>0?' · '+DCC.apOf(CB.E,S,f).pa+' PA · '+DCC.apOf(CB.E,S,f).pm+' PM':''),f.hp/f.hp0)).join(''));
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
   $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=P.pa;$('cpmN').textContent=P.pm;
-  $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
-    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${DCC.apCost(CB.E,cS(),o)} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${DCC.apCost(CB.E,cS(),o)} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${DCC.apCost(CB.E,cS(),o)}</span></button>`}).join('');
-  $('cbuf').innerHTML=S.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+S.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':mk.k==='runa'?'Runa':mk.k==='aura'?'Glifo aura':'Glifo'}: ${esc(mk.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+S.inv.filter(q=>q.hp>0&&!q.hero).map(q=>`<span>${q.bomb?'Bomba':'Invocación'}: ${esc(q.n)}${q.bomb?' · combo '+Math.round((q.combo||0)/20):''}</span>`).join('')+((S.portals||[]).length?`<span>Portales: ${S.portals.filter(p=>p.off<=0).length}/${S.portals.length} activos</span>`:'')+((S.walls||[]).length?`<span>Muros: ${S.walls.length}</span>`:'')+[...new Map((S.dly||[]).map(d=>[d.n+'|'+d.on,d])).values()].map(d=>`<span>Retardado: ${esc(d.n)} → ${esc(cNm(d.on))} · en ${d.left} t</span>`).join('')+(S.apm||[]).map(m=>`<span>${esc(cNm(m.to).replace(/^./,c=>c.toUpperCase()))}: ${m.v>0?'+':''}${m.v} ${APL[m.k]}${m.left>0?' · '+m.left+' t':''}</span>`).join('')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:'');
+  setH($('csb'),CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
+    return `<button data-i="${i}" style="${o.wpn?itemBg(o.s.it,44):o.sum?'':spIco(o.spr,o.ix).replace(/(-?\d+)px (-?\d+)px/,(m,a2,b2)=>`${a2/32*44}px ${b2/32*44}px`)}" aria-pressed="${CB.sel===i}" ${w?'disabled':''} title="${esc(o.s.n)} · ${DCC.apCost(CB.E,cS(),o)} PA · alcance ${cRange(o).join('–')}${w?' · '+w:''}" aria-label="${esc(o.s.n)}, ${DCC.apCost(CB.E,cS(),o)} PA">${o.sum?`<span class="ab">${esc(o.s.n.slice(0,3))}</span>`:''}${cd>0?`<span class="cd">${cd}</span>`:''}<span class="apc" aria-hidden="true">${DCC.apCost(CB.E,cS(),o)}</span></button>`}).join(''));
+  setH($('cbuf'),S.buffs.map(f=>`<span>${esc(f.n)}${f.left>0?' · '+f.left+' t':''}</span>`).join('')+S.marks.map(mk=>`<span>${mk.k==='trampa'?'Trampa':mk.k==='runa'?'Runa':mk.k==='aura'?'Glifo aura':'Glifo'}: ${esc(mk.n)}${mk.left>0?' · '+mk.left+' t':''}</span>`).join('')+S.inv.filter(q=>q.hp>0&&!q.hero).map(q=>`<span>${q.bomb?'Bomba':'Invocación'}: ${esc(q.n)}${q.bomb?' · combo '+Math.round((q.combo||0)/20):''}</span>`).join('')+((S.portals||[]).length?`<span>Portales: ${S.portals.filter(p=>p.off<=0).length}/${S.portals.length} activos</span>`:'')+((S.walls||[]).length?`<span>Muros: ${S.walls.length}</span>`:'')+[...new Map((S.dly||[]).map(d=>[d.n+'|'+d.on,d])).values()].map(d=>`<span>Retardado: ${esc(d.n)} → ${esc(cNm(d.on))} · en ${d.left} t</span>`).join('')+(S.apm||[]).map(m=>`<span>${esc(cNm(m.to).replace(/^./,c=>c.toUpperCase()))}: ${m.v>0?'+':''}${m.v} ${APL[m.k]}${m.left>0?' · '+m.left+' t':''}</span>`).join('')+(cSh()?`<span>Escudo ${f1(cSh())}</span>`:''));
   const nT=S.turns.length+(S.dT>0?1:0);
   $('mT').textContent=f1(S.dT);$('mC').textContent=f1(S.tot);$('mA').textContent=f1(nT?S.tot/nT:0);$('mB').textContent=f1(Math.max(S.dT,...S.turns,0));
 }
@@ -1559,7 +1576,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
 
 function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',pp=h==='#partidas',d=!e&&!c&&!pp;$('vP').hidden=!pp;$('nP').setAttribute('aria-current',pp?'page':'false');if(pp&&window.DCPUI)DCPUI.show();if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(!c){DCO.unload();cSnapQ.clear();cInvP.clear()}if(e)eqRender();else{render();if(c){cInit();arena(true);if(CB&&CB.cfg)cModel(CB.cfg)}}}
 
-const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
+const F1N=new Intl.NumberFormat('es',{maximumFractionDigits:0}),f1=x=>F1N.format(x); // formateador reutilizado (toLocaleString con opciones creaba uno nuevo en cada cifra)
 function render(){
   if(!H)return;resBars();save();clsSync();
   estUI();const a=att(),d=dfn(),nst=applyStates(a,d,v('dist')<=1),{list,pair,c,spr}=spells();const ix=new Map(list.filter(s=>!s.wpn).map((s,i)=>[s.id,i]));
@@ -1696,7 +1713,7 @@ $('csb').addEventListener('click',e=>{const b=e.target.closest('button[data-i]')
 $('cend').addEventListener('click',cEnd);
 // arena: el combate a pantalla completa, con la disposición de DoPoutch (frise arriba, daños y chat a la izquierda, vida, hechizos y fin de turno abajo)
 function arena(on){const a=$('carena');if(a.hidden===!on)return;a.hidden=!on;document.body.classList.toggle('arena-on',on);
-  if(on){clsSync();cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
+  if(on){if(!AC&&!cMute)try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}clsSync();cInit();$('ctit').textContent=CB?CB.cfg.sub||'':'';requestAnimationFrame(()=>{cDraw();$('cend').focus({preventScroll:true})})}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('cgo').focus({preventScroll:true})}}
 $('cgo').addEventListener('click',()=>arena(true));
 $('cobtn').addEventListener('click',coRun);$('costop').addEventListener('click',coStop);
 $('nC').addEventListener('click',()=>{if(location.hash==='#combate')arena(true)});
