@@ -354,7 +354,9 @@
     const S = c.S, E = c.E, mo = E.data.inv[e[1]]; if (!mo) return;
     const lib = libre(S); let p0 = lib(c.x, c.y) && E.G.walk(c.x, c.y) ? { x: c.x, y: c.y } : null;
     // solo si se lanza sobre uno mismo se busca una casilla libre al lado; sobre una casilla ocupada no invoca (como en el juego)
-    if (!p0 && c.x === c.from.x && c.y === c.from.y) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const q = { x: c.from.x + dx, y: c.from.y + dy }; if (E.G.walk(q.x, q.y) && lib(q.x, q.y)) { p0 = q; break } }
+    // si el mismo hechizo pone un glifo o trampa (Feca) y la casilla está ocupada, solo queda el glifo: no se busca otra casilla
+    const mark = [...(c.g.e || []), ...(c.g.c || [])].some(x => MARK[x[0]] || x[0] === 1091);
+    if (!p0 && !mark && c.x === c.from.x && c.y === c.from.y) for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const q = { x: c.from.x + dx, y: c.from.y + dy }; if (E.G.walk(q.x, q.y) && lib(q.x, q.y)) { p0 = q; break } }
     if (!p0) { c.ev.push({ k: 'nosum', why: 'casilla' }); return }
     const sa = invStats(mo, e[2], stats(S, true).a);
     if (sa.slot && S.inv.filter(q => q.hp > 0 && q.slot).length >= E.maxInv) { c.ev.push({ k: 'nosum', why: 'limite', max: E.maxInv }); return }
