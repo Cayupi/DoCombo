@@ -547,6 +547,13 @@ a través de|through|à travers
 portales:|portals:|portails :
 explota|explodes|explose
 muro sobre|wall on|mur sur
+cura|heal|soin
+te queda|you get|tu gardes
+deja en|leaves on|laisse sur
+un efecto|an effect|un effet
+que se activa después|that triggers later|qui se déclenche plus tard
+se activa|triggers|se déclenche
+efecto retardado de|delayed effect of|effet retardé de
 activa la|activates the|active la
 coloca una runa|places a rune|pose une rune
 coloca un glifo aura|places an aura glyph|pose un glyphe-aura

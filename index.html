@@ -433,11 +433,11 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=14"></script>
+<script src="i18n.js?v=15"></script>
 <script src="mapas.js?v=1"></script>
-<script src="combate/motor.js?v=4"></script>
-<script src="combate/reglas.js?v=2"></script>
-<script src="combate/combate.js?v=5"></script>
+<script src="combate/motor.js?v=5"></script>
+<script src="combate/reglas.js?v=3"></script>
+<script src="combate/combate.js?v=6"></script>
 <script src="combate/figuras.js?v=1"></script>
 <script src="combate/modelos.js?v=12"></script>
 <script src="online/salas.js?v=1"></script>
@@ -676,7 +676,7 @@ image.dec{pointer-events:none}
 
 <script>
 {
-const DV='2026122001';
+const DV='2026122002';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EL=[{k:'N',n:'Neutro',c:'var(--n)',s:'str',ic:'neutre',rs:'tx_res_neutre'},{k:'T',n:'Tierra',c:'var(--t)',s:'str',ic:'terre',rs:'tx_res_strength'},{k:'F',n:'Fuego',c:'var(--f)',s:'int',ic:'feu',rs:'tx_res_intelligence'},{k:'W',n:'Agua',c:'var(--w)',s:'cha',ic:'eau',rs:'tx_res_chance'},{k:'A',n:'Aire',c:'var(--a)',s:'agi',ic:'air',rs:'tx_res_agility'}];
@@ -1074,14 +1074,17 @@ function cText(ev,a){
   const flush=()=>{if(grp){const t=grp.ps.reduce((s,q)=>s+q[1],0);msg+=` · ${cNm(grp.to)}: <b>-${f1(t)}</b> (${grp.ps.map(([el,dm])=>f1(dm)+' '+EL[el].n.toLowerCase()).join(' + ')})`;grp=null}};
   const push=()=>{flush();if(msg)out.push(msg);msg=''};
   for(let i=0;i<ev.length;i++){const e=ev[i];
-    if(e.k!=='dmg'||e.src!=='hit'&&e.src!=='inv'||!grp||grp.to!==e.to)flush();
+    if(e.k!=='dmg'||e.src!=='hit'&&e.src!=='inv'&&e.src!=='trig'||!grp||grp.to!==e.to)flush();
     switch(e.k){
       case 'move':if(e.lostPm||e.lostPa)msg+=`${msg?' · ':''}Placaje: pierdes ${e.lostPm} PM y ${e.lostPa} PA`;break;
       case 'cast':if(msg&&a&&a.t!=='end')push();msg+=`${msg?' · ':''}${e.who==='h'?'Lanzas':esc(cNm(e.who))+' lanza'} <b>${esc(e.n)}</b>${e.crit?' <span class="cr">¡Golpe crítico!</span>':''}`;break;
-      case 'dmg':if(e.src==='hit'||e.src==='inv'){if(!grp)grp={to:e.to,ps:[]};grp.ps.push([e.el??0,e.v])}break;
+      case 'dmg':if(e.src==='hit'||e.src==='inv'||e.src==='trig'){if(!grp)grp={to:e.to,ps:[]};grp.ps.push([e.el??0,e.v])}break;
       case 'push':msg+=` · ${e.pull?'atrae':'empuja'} al ${cNm(e.to)} ${e.moved} casilla${e.moved>1?'s':''}`;break;
       case 'collide':{msg+=` · choque ${e.with==='obst'?'contra un obstáculo':'contra el '+cNm(e.with)}: <b>-${f1(e.v)}</b>`;const o2=ev.slice(i+1).find(q=>q.k==='dmg'&&q.src==='push'&&q.to===e.with);if(o2)msg+=` y <b>-${f1(o2.v)}</b> al ${cNm(e.with)}`;break}
-      case 'heal':msg+=` · robo de vida: <b>+${f1(e.v)}</b> PV${e.v<e.want?' (hasta el máximo)':''}`;break;
+      case 'heal':msg+=` · ${e.why==='cura'?'cura':'robo de vida:'} <b>+${f1(e.v)}</b> PV${e.to!=='h'?' a '+cNm(e.to):''}${e.v<e.want?' (hasta el máximo)':''}`;break;
+      case 'trig':msg+=` · ${e.to==='h'?'te queda':'deja en '+cNm(e.to)} un efecto «${esc(e.n)}» que se activa después${e.left>0?' ('+e.left+' turno'+(e.left>1?'s':'')+')':''}`;break;
+      case 'trigger':msg+=` · se activa «${esc(e.n)}»${e.to==='h'?'':' en '+cNm(e.to)}`;break;
+      case 'delayed':if(!ev.slice(0,i).some(q=>q.k==='delayed'&&q.n===e.n&&q.to===e.to))msg+=` · efecto retardado de «${esc(e.n)}»`;break;
       case 'shield':msg+=` · +${f1(e.v)} de escudo`;break;
       case 'tp':msg+=e.swap?` · intercambio de sitio con ${cNm(e.who)}`:e.portal?' · cruzas los portales':e.who==='h'?' · te teletransportas':` · teletransporta a ${cNm(e.who)}`;break;
       case 'telefrag':msg+=` · <b>Telefrag</b> (${cNm(e.a)} y ${cNm(e.b)})`;break;
@@ -1128,6 +1131,7 @@ async function cPlay(ev,a){
     else if(e.k==='boom'){cFx({x:e.x,y:e.y},DCM.zone('C2',e.x,e.y,e.x,e.y-1,MAP.G).map(q=>[q[0],q[1]]),'#ff8a3d',true);snd('crit')}
     else if(e.k==='proj')fl(cMe().id,'Portal +'+e.bonus+' %','#3fd0e8');
     else if(e.k==='shield')fl(e.to,'+'+f1(e.v)+' escudo','#7fb4ff');
+    else if(e.k==='trigger')fl(e.to,'¡'+e.n+'!','#c9a0ff');
     else if(e.k==='ren')fl(e.to,'-'+f1(e.v),'#e0442b');
     else if(e.k==='buff'&&!ev.some(q=>q.k==='dmg'))fl(cMe().id,e.b.ap?'+'+e.b.ap+' PA':'Estado','#ffd35a');
     else if(e.k==='turn'){if(Object.keys(stack).length){cDraw();await cWait(250);if(CB!==cb)return}for(const k in stack)delete stack[k];

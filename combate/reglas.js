@@ -31,9 +31,12 @@ function hit(roll,el,a,d,crit,melee,zs,zm,zd,pb,wpn){
 
 function avg(lo,hi,f){hi=hi||lo;if(hi<lo)hi=lo;let s=0;for(let r=lo;r<=hi;r++)s+=f(r);return s/(hi-lo+1)}
 function branch(ef,a,d,crit,melee,g,zd){
-  let tot=0,steal=0,ref=0,amb=false;const parts=[];
-  for(const [eid,lo,hi,val,dur,mask,,delay] of ef){
-    if(delay)continue;const isD=eid in DMG||eid in STEAL||eid in PHP||eid===BEST||eid in ERO;if(!isD)continue;
+  let tot=0,steal=0,ref=0,amb=false,stF=false;const parts=[];
+  for(const [eid,lo,hi,val,dur,mask,,delay,tr,fco] of ef){
+    // fuera del golpe directo: efectos con disparador (salvo venenos de inicio/fin de turno) y daños «solo cliente» que
+    // siguen a un estado «solo cliente» (lo que hace el estado al activarse: Desprendimiento, Moneda Sonante…)
+    if(eid===950&&fco)stF=true;
+    if(delay||(tr&&tr!=='TB'&&tr!=='TE')||(fco&&stF))continue;const isD=eid in DMG||eid in STEAL||eid in PHP||eid===BEST||eid in ERO;if(!isD)continue;
     const m=mask.split(',');
     if(!m.includes('A')){if(m.includes('a')||m.includes('C')||amb)continue;amb=true}
     if(m.some(t=>/^E\d/.test(t)))continue;
@@ -48,8 +51,8 @@ function branch(ef,a,d,crit,melee,g,zd){
 const FX={"776":[null,"er",1,"% de erosión"],"414":["pd",null,1,"de daño de empuje"],"111":["pa",null,1,"PA"],"112":["dmg",null,1,"de daño"],"115":["cc",null,1,"% crítico"],"118":["str",null,1,"fuerza"],"119":["agi",null,1,"agilidad"],"123":["cha",null,1,"suerte"],"126":["int",null,1,"inteligencia"],"138":["pow",null,1,"potencia (daños generales)"],"145":["dmg",null,-1,"de daño"],"152":["cha",null,-1,"suerte"],"154":["agi",null,-1,"agilidad"],"155":["int",null,-1,"inteligencia"],"157":["str",null,-1,"fuerza"],"168":["pa",null,-1,"PA"],"171":["cc",null,-1,"% crítico"],"186":["pow",null,-1,"potencia"],"215":[null,"rp1",-1,"% resistencia a la tierra"],"216":[null,"rp3",-1,"% resistencia al agua"],"217":[null,"rp4",-1,"% resistencia al aire"],"218":[null,"rp2",-1,"% resistencia al fuego"],"219":[null,"rp0",-1,"% resistencia neutral"],"418":["cdmg",null,1,"de daño crítico"],"419":["cdmg",null,-1,"de daño crítico"],"420":[null,"rc",1,"de resistencia a los críticos"],"421":[null,"rc",-1,"de resistencia a críticos"],"1079":["pa",null,-1,"PA"],"1171":["pF",null,1,"% de daños finales"],"1172":["pF",null,-1,"% de daños finales"],"2800":["pM",null,1,"% daños CaC"],"2802":[null,"rmM",-1,"% resistencia CaC"],"2803":[null,"rmM",1,"% resistencia CaC"],"2804":["pR",null,1,"% daños distancia"],"2805":["pR",null,-1,"% daños distancia"],"2806":[null,"rmR",-1,"% resistencia distancia"],"2812":["pS",null,1,"% daños a los hechizos"]};
 function buffsOf(g){
   if(g._b)return g._b;const b={self:[],foe:[],ap:0,boost:[],dur:0};
-  for(const [eid,lo,hi,val,dur,mask,,delay] of g.e){
-    const m=mask.split(',');if(delay||dur===0||m.some(t=>t.length>1))continue;
+  for(const [eid,lo,hi,val,dur,mask,,delay,tr] of g.e){
+    const m=mask.split(',');if(delay||dur===0||(tr&&tr!=='I')||m.some(t=>t.length>1))continue;
     const me=m.some(t=>t==='a'||t==='c'||t==='C'),foe=m.includes('A');
     if(eid===293){if(me){b.boost.push([lo,val]);b.dur=Math.max(b.dur,dur)}continue}
     const f=FX[eid];if(!f)continue;const x=f[2]*(hi>lo?(lo+hi)/2:lo);

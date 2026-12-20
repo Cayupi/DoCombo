@@ -172,8 +172,10 @@
     if (sh === 'A' || sh === 'a') { for (const c of G ? G.cells : []) add(c.x, c.y, 0); return out }
     for (let x = cx - p1; x <= cx + p1; x++) for (let y = cy - p1; y <= cy + p1; y++) {
       const ax = Math.abs(x - cx), ay = Math.abs(y - cy), d = ax + ay; let ok;
-      if (sh === 'X') ok = (ax === 0 || ay === 0) && d <= p1 && d >= p2;
-      else if (sh === '+' || sh === 'Q') ok = ax === ay && ax <= p1 && ax >= Math.max(p2, sh === 'Q' ? 1 : 0);
+      // Q = cruz sin el centro (las casillas «en contacto» con Q1) · # = diagonales sin el centro · + = diagonales
+      // (comprobado con los datos: Turbina atrae 1/2/3 casillas en Q1/Q2/Q3 dentro de su cruz X3 hasta el centro)
+      if (sh === 'X' || sh === 'Q') ok = (ax === 0 || ay === 0) && d <= p1 && d >= Math.max(p2, sh === 'Q' ? 1 : 0);
+      else if (sh === '+' || sh === '#') ok = ax === ay && ax <= p1 && ax >= Math.max(p2, sh === '#' ? 1 : 0);
       else if (sh === 'G') ok = Math.max(ax, ay) <= p1;
       else if (sh === 'O') ok = d === p1;
       else if (sh === 'P') ok = d === 0;
