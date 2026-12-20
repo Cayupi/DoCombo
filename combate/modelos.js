@@ -139,7 +139,7 @@
   function load(cls, sex) {
     sex = sex === 'f' ? 'f' : 'm'; const id = cls + '/' + sex;
     if (!HAS.has(+cls) || !glInit()) return Promise.resolve(null);
-    if (CUR !== null && CUR !== +cls) unload(); // solo una clase en memoria
+    if (CUR !== null && CUR !== +cls && !(root.DCO && root.DCO.multi)) unload(); // solo una clase en memoria (salvo en partidas online)
     CUR = +cls;
     if (PK[id]) return Promise.resolve(PK[id]);
     return (PK['p' + id] || (PK['p' + id] = (async () => {

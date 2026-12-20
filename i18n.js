@@ -83,6 +83,15 @@ Daño|Damage|Dégâts
 Equipamiento|Equipment|Équipement
 Combate|Combat|Combat
 Simulador|Simulator|Simulateur
+Turno rival|Opponent's turn|Tour adverse
+Partida terminada|Match over|Partie terminée
+¡Victoria!|Victory!|Victoire !
+Derrota|Defeat|Défaite
+Tu equipo ganó la partida.|Your team won the match.|Ton équipe a gagné la partie.
+El otro equipo ganó la partida.|The other team won the match.|L'autre équipe a gagné la partie.
+Volver a las partidas|Back to matches|Retour aux parties
+La partida ha terminado.|The match is over.|La partie est terminée.
+te toca|your turn|à toi
 Partidas|Matches|Parties
 Partidas online|Online matches|Parties en ligne
 Partida online|Online match|Partie en ligne
@@ -700,6 +709,7 @@ for (const line of T.split('\n')) { const p = line.split('|'); if (p.length === 
 const TAKEN = new Set(D.values());
 // reglas con capturas: van antes de los fragmentos
 const R = (L === 'en' ? [
+  [/^Turno de (.+)\.$/, '$1\'s turn.'],
   [/^Build «(.+)» guardada\.$/, 'Build "$1" saved.'],
   [/^Build «(.+)» actualizada\.$/, 'Build "$1" updated.'],
   [/^Build «(.+)» borrada\.$/, 'Build "$1" deleted.'],
@@ -721,6 +731,7 @@ const R = (L === 'en' ? [
   [/(\d+) de (\d+) por ahora/, '$1 of $2 so far'],
   [/^Muñeco (\d+) seleccionado: toca una casilla libre para moverlo \(otro clic cancela\)\.$/, 'Dummy $1 selected: tap a free cell to move it (any other click cancels).'],
 ] : [
+  [/^Turno de (.+)\.$/, 'Tour de $1.'],
   [/^Build «(.+)» guardada\.$/, 'Build « $1 » enregistré.'],
   [/^Build «(.+)» actualizada\.$/, 'Build « $1 » mis à jour.'],
   [/^Build «(.+)» borrada\.$/, 'Build « $1 » supprimé.'],

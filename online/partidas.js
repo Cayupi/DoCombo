@@ -118,14 +118,16 @@ function show() {
 async function host(nm, mode, lock, pw) {
   if (P.ch) leave();
   const lid = DCP.uid();
-  P.S = DCP.create({ lid, nm, mode, lock, host: ME, nk: nk(), cls: myCls() }); P.host = true; P.lid = lid; P.msg = ''; P.gone = {}; P.launched = 0;
+  P.S = DCP.create({ lid, nm, mode, lock, host: ME, nk: nk(), cls: myCls() }); P.host = true; P.lid = lid; P.msg = ''; P.gone = {}; P.launched = 0; P.F = {}; P.M = null;
   const ch = P.ch = NET.open(await DCP.chan(lid, lock, pw), ME);
   ch.on('req', x => { if (x && x.from && x.q && x.from !== ME) apply(x.from, x.q) });
+  wireMatch(ch);
   ch.presence(o => { if (P.ch !== ch) return; const now = Date.now(); for (const p of P.S.pl) if (p.id !== ME) { if (o[p.id]) delete P.gone[p.id]; else if (!P.gone[p.id]) P.gone[p.id] = now } });
   ch.track({ id: ME });
   ch.ready.catch(() => { P.msg = WHY.net; leave() });
   P.timer = setInterval(() => { if (P.ch !== ch) return; const now = Date.now();
-    for (const id in P.gone) if (now - P.gone[id] > 4000) { delete P.gone[id]; apply(id, { op: 'leave' }) } // se fue sin avisar
+    for (const id in P.gone) if (now - P.gone[id] > 4000 && P.S.st !== 'play') { delete P.gone[id]; apply(id, { op: 'leave' }) } // se fue sin avisar
+    if (P.M && !P.M.C.win) { const k = DCX.active(P.M.C), pid = P.M.m.ps[k - 1].pid; if (pid !== ME && P.gone[pid] && now - P.gone[pid] > 20000 && !P.RQ.length) { const n = P.M.C.n; P.RQ.push({ n, k, a: { t: 'end' } }); ch.send('act', { n, k, a: { t: 'end' } }); P.gone[pid] = now } } // pasa el turno de quien se fue
     apply(ME, { op: 'tick' }); if (now % 3000 < 500) ch.send('state', P.S) }, 500);
   dirTrack(DCP.card(P.S));
   draw();
@@ -151,9 +153,10 @@ function apply(from, q) {
 // ---------- invitado ----------
 async function join(c, pw) {
   if (P.ch) leave();
-  P.host = false; P.lid = c.lid; P.S = null; P.msg = ''; P.launched = 0; P.hostSeen = Date.now();
+  P.host = false; P.lid = c.lid; P.S = null; P.msg = ''; P.launched = 0; P.hostSeen = Date.now(); P.F = {}; P.M = null;
   const ch = P.ch = NET.open(await DCP.chan(c.lid, c.lock, pw), ME);
   const mine = x => x && x.to === ME && P.ch === ch;
+  wireMatch(ch);
   ch.on('state', S => { if (P.ch !== ch || !S || S.lid !== c.lid) return; const was = P.S && P.S.pl.some(p => p.id === ME); P.S = S;
     if (!S.pl.some(p => p.id === ME) && was) { out(WHY.kick); return }
     if (P.joinT && S.pl.some(p => p.id === ME)) { clearInterval(P.joinT); P.joinT = null }
@@ -161,13 +164,14 @@ async function join(c, pw) {
   ch.on('deny', x => { if (!mine(x)) return; if (x.why === 'team') { P.msg = WHY.team; draw(); return } out(WHY[x.why] || WHY.full) });
   ch.on('kick', x => { if (mine(x)) out(WHY.kick) });
   ch.on('close', () => { if (P.ch === ch) out(WHY.close) });
-  ch.presence(o => { if (P.ch !== ch) return; if (P.S && o[P.S.host]) P.hostSeen = Date.now() });
+  ch.presence(o => { if (P.ch === ch) P.pres = o });
   ch.track({ id: ME });
   ch.ready.then(() => {
     let n = 0; req({ op: 'join', nk: nk(), cls: myCls() });
     P.joinT = setInterval(() => { if (P.ch !== ch) { clearInterval(P.joinT); return } if (++n > 6) { clearInterval(P.joinT); P.joinT = null; out(WHY.pw); return } req({ op: 'join', nk: nk(), cls: myCls() }) }, 1000);
   }).catch(() => out(WHY.net));
-  P.timer = setInterval(() => { if (P.ch === ch && P.S && Date.now() - P.hostSeen > 8000) out(WHY.close) }, 1000);
+  // el anfitrión se fue si falta de la presencia de la sala más de 8 s (en partida, el combate sigue sin él)
+  P.timer = setInterval(() => { if (P.ch !== ch || !P.S) return; if (P.pres && P.pres[P.S.host]) P.hostSeen = Date.now(); else if (Date.now() - P.hostSeen > 8000 && !P.M) out(WHY.close) }, 1000);
   draw();
 }
 function req(q) { if (!P.ch) return; if (P.host) apply(ME, q); else P.ch.send('req', { from: ME, q }) }
@@ -176,22 +180,92 @@ function leave(quiet) {
   if (P.ch) { if (P.host) apply(ME, { op: 'leave' }); else P.ch.send('req', { from: ME, q: { op: 'leave' } }); const c = P.ch; setTimeout(() => c.close(), 300) }
   clearInterval(P.timer); clearInterval(P.joinT); P.joinT = null;
   if (P.host) dirTrack({ id: ME });
-  P.ch = null; P.S = null; P.host = false; P.lid = null; P.msg = ''; P.gone = {};
+  P.ch = null; P.S = null; P.host = false; P.lid = null; P.msg = ''; P.gone = {}; P.M = null; P.F = {}; P.RQ = []; clearInterval(P.pump);
   if (!quiet) draw();
 }
 
-// ---------- empezar ----------
-// La partida abre el simulador con la clase elegida y la misma semilla para todos. Los rivales aparecen como muñecos
-// hasta que el motor tenga turnos con varios personajes (fase 1 del plan de combate).
+// ---------- empezar: combate por turnos entre los jugadores (combate/multi.js) ----------
+// 1. Cada jugador manda su ficha (hechizos, características, resistencias e iniciativa de su equipamiento).
+// 2. El anfitrión reúne todas, las coloca en las casillas de inicio de su equipo y manda «match» con la semilla.
+// 3. Todos crean el mismo combate (DCX.create) y solo viajan las acciones: {n, k, a}. Quien está desincronizado pide
+//    una copia («need») y el anfitrión le manda el combate entero («snap»).
+const RES = { rp: [37, 33, 34, 35, 36], rf: [58, 54, 55, 56, 57] };
+function fighter(seed, me) {
+  const h = X(), sel = el('clase');
+  if (me.cls && sel.value != me.cls) { sel.value = me.cls; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })) }
+  h.starts(); const c = h.cCfg(seed), eq = h.eqT() || {}, a = c.hero.a0;
+  const d0 = { rp: RES.rp.map(k => eq[k] || 0), rf: RES.rf.map(k => eq[k] || 0), rc: eq[87] || 0, rm: 0, pj: false, hp: 0, sh: 0, er: 10, ren: eq[50] || 0, eh: 0 };
+  const ini = ['str', 'int', 'cha', 'agi'].reduce((t, k) => t + Math.max(0, a[k] || 0), 0) + (eq[44] || 0);
+  return { pid: ME, cls: c.cls, sex: c.sex, ini, cfg: { L: c.L, lvl: c.lvl, hero: c.hero, d0, tackle: eq[79] || 0, pairOf: c.pairOf, maxInv: c.maxInv, ctl: c.ctl, states: c.states, cd: c.cd } };
+}
+// mensajes grandes (fichas con hechizos, combate entero): JSON comprimido con gzip en base64 (Realtime limita el tamaño)
+async function pack(o) {
+  const s = new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip')), b = new Uint8Array(await new Response(s).arrayBuffer());
+  let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return { z: btoa(t) };
+}
+async function unpack(x) {
+  if (!x || !x.z) return x;
+  const b = Uint8Array.from(atob(x.z), c => c.charCodeAt(0)), s = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(s).text());
+}
+function wireMatch(ch) {
+  ch.on('fighter', async z => { if (!P.host || P.ch !== ch) return; if (P.M) { ch.send('match', P.Mz); return } const F = await unpack(z); if (!F || !F.pid) return; P.F[F.pid] = F; tryMatch() });
+  ch.on('match', async z => { if (P.ch !== ch || P.M) return; const m = await unpack(z); if (m && m.lid === P.lid) startMatch(m) });
+  ch.on('act', x => { if (P.ch !== ch || !P.M || !x) return; P.RQ.push(x); P.RQ.sort((a, b) => a.n - b.n) });
+  ch.on('need', async x => { if (P.ch === ch && P.host && P.M && x) ch.send('snap', { to: x.from, n: P.M.C.n, C: await pack(P.M.C) }) });
+  ch.on('snap', async x => { if (P.ch !== ch || !P.M || !x || x.to !== ME || x.n < P.M.C.n) return; const C = await unpack(x.C); if (!P.M || x.n < P.M.C.n) return; P.M.C = C; P.RQ = P.RQ.filter(q => q.n >= x.n); P.needAt = 0; const cb = X().cb(); if (cb && cb.mp) { cb.S = P.M.view(); X().cDraw() } });
+}
 function launch() {
   if (P.launched || !P.S) return; P.launched = P.S.seed || 1;
   const S = P.S, me = S.pl.find(p => p.id === ME); if (!me) return;
-  const sel = el('clase'); if (me.cls && sel.value != me.cls) { sel.value = me.cls; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })) }
-  el('cmap').value = 'kano'; el('cn').value = S.mode; el('ctg').value = 'd';
-  const sub = `Partida online · ${S.nm} · ${TEAM[me.tm]}`;
-  window.DCP_MATCH = { lid: S.lid, seed: S.seed, me: ME, tm: me.tm, pl: S.pl, mode: S.mode, sub };
   if (location.hash !== '#combate') location.hash = '#combate';
-  setTimeout(() => { const h = X(); if (!h.cStart) return; const cfg = h.cCfg(S.seed); cfg.sub = sub; h.cStart(cfg); h.arena(true) }, 60);
+  const F = fighter(S.seed, me); P.myF = F; P.F = P.F || {};
+  if (P.host) { P.F[ME] = F; tryMatch() }
+  else pack(F).then(z => { const ch = P.ch, go = () => { if (P.ch === ch && !P.M) { ch.send('fighter', z); setTimeout(go, 2500) } }; go() })
+}
+function tryMatch() {
+  const S = P.S; if (!S || P.M || !S.pl.every(p => P.F[p.id])) return;
+  // casillas de inicio: el azul arriba (las primeras filas) y el rojo en las suyas más alejadas del azul
+  const st = X().starts(), xy = k => k.split(',').map(Number), nb = S.pl.filter(p => p.tm === 'b').length;
+  const B = st.B.map(xy).sort((p, q) => p[1] - q[1] || p[0] - q[0]), cB = B.slice(0, Math.max(1, nb)), mx = cB.reduce((t, p) => t + p[0], 0) / cB.length, my = cB.reduce((t, p) => t + p[1], 0) / cB.length;
+  const Rr = st.R.map(xy).sort((p, q) => Math.hypot(q[0] - mx, q[1] - my) - Math.hypot(p[0] - mx, p[1] - my) || p[0] - q[0]), Q = { b: B, r: Rr }, cell = tm => Q[tm].shift();
+  const ps = S.pl.map(p => { const [x, y] = cell(p.tm), F = P.F[p.id]; return { pid: p.id, tm: p.tm, nk: p.nk, cls: F.cls, sex: F.sex, ini: F.ini, x, y, cfg: F.cfg } });
+  const m = { lid: S.lid, seed: S.seed, nm: S.nm, ps }, ch = P.ch; startMatch(m);
+  pack(m).then(z => { P.Mz = z; if (P.ch === ch) ch.send('match', z) });
+}
+function startMatch(m) {
+  if (P.M) return;
+  const h = X(), env = h.env(), k = m.ps.findIndex(p => p.pid === ME) + 1; if (!k) return;
+  if (window.DCO) DCO.multi = true;
+  const { C, Es } = DCX.create(m.ps, { G: env.G, data: env.data, seed: m.seed }), me = m.ps[k - 1];
+  const M = P.M = { C, Es, me: k, m, cfg: { cls: me.cls, sex: me.sex, L: m.ps.flatMap(p => p.cfg.L), hero: me.cfg.hero, foes: [], sub: `Partida online · ${m.nm} · ${TEAM[me.tm]}` },
+    view: () => DCX.view(P.M.C, Es, k),
+    mine: () => !P.M.C.win && DCX.active(P.M.C) === k,
+    wait: () => P.M.C.win ? 'La partida ha terminado.' : 'Turno de ' + m.ps[DCX.active(P.M.C) - 1].nk + '.',
+    run(a) { const n = P.M.C.n, r = DCX.act(P.M.C, Es, k, a); if (!r.ok) return r; P.ch && P.ch.send('act', { n, k, a }); const cb = h.cb(); cb.S = M.view(); after(); return { ...r, ev: DCX.evTo(r.ev, P.M.C, k) } },
+    tl() { const I = DCX.info(P.M.C); return `<li class="tn">Turno ${I.round}</li>` + I.ord.map(o => `<li class="mp${o.tm}${o.k === I.k ? ' on' : ''}${o.dead ? ' dead' : ''}" title="${E(o.nk)}"><span class="pp">${window.DCF ? DCF.mini(o.cls) : ''}</span><span class="hb"><i style="width:${(100 * Math.max(0, o.hp) / Math.max(1, o.hpMax)).toFixed(1)}%"></i></span><span class="vh" data-noi18n>${E(o.nk)}</span></li>`).join('') } };
+  P.RQ = []; h.startMP(M); h.arena(true);
+  clearInterval(P.pump); P.pump = setInterval(pump, 120);
+}
+// aplica en orden las acciones de los demás cuando el tablero no está animando
+function pump() {
+  const M = P.M, h = X(); if (!M) return;
+  const cb = h.cb(); if (!cb || cb.mp !== M) return;
+  while (P.RQ.length && P.RQ[0].n < M.C.n) P.RQ.shift();
+  const x = P.RQ[0];
+  if (x && x.n > M.C.n || (!x && P.needAt && Date.now() - P.needAt > 4000)) { if (!P.needAt || Date.now() - P.needAt > 4000) { P.needAt = Date.now(); P.ch && P.ch.send('need', { from: ME }) } return }
+  if (!x || cb.busy || (cb.Q && cb.Q.length)) return;
+  P.RQ.shift();
+  const r = DCX.act(M.C, M.Es, x.k, x.a);
+  if (!r.ok) { P.needAt = Date.now(); P.ch && P.ch.send('need', { from: ME }); return }
+  h.remote(DCX.evTo(r.ev, M.C, M.me), x.a); after();
+}
+// fin de la partida y turno de un jugador que se fue (lo pasa el anfitrión)
+function after() {
+  const M = P.M; if (!M) return;
+  if (M.C.win && !M.shown) { M.shown = 1; const me = M.m.ps[M.me - 1], won = M.C.win === me.tm, a = el('carena'); if (!a) return;
+    const d = document.createElement('div'); d.className = 'mpwin'; d.innerHTML = `<div><h2>${won ? '¡Victoria!' : 'Derrota'}</h2><p>${won ? 'Tu equipo ganó la partida.' : 'El otro equipo ganó la partida.'}</p><button class="go" type="button">Volver a las partidas</button></div>`;
+    d.querySelector('button').onclick = () => { d.remove(); location.hash = '#partidas' }; a.appendChild(d) }
 }
 
 // ---------- pintar ----------
