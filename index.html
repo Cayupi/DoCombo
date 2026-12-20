@@ -105,6 +105,7 @@ main[hidden]{display:none}
 .arena.mp #crst,.arena.mp #cplace,.arena.mp #ccls{display:none}
 .mpn{font:700 12px Onest,system-ui,sans-serif;paint-order:stroke;stroke:#000a;stroke-width:3px}.mpn.b{fill:#8cc0ff}.mpn.r{fill:#ff9c9c}
 .tl li.mpb{box-shadow:inset 0 -3px 0 #3d8bfd}.tl li.mpr{box-shadow:inset 0 -3px 0 #e0442b}
+.tl .mpclk{font-variant-numeric:tabular-nums;margin-left:4px}.tl .mpclk.low{color:#ff6b5a;font-weight:700}.tl li.rdy{position:relative}.tl li.rdy::after{content:'✓';position:absolute;top:2px;right:4px;background:#2e9e55;color:#fff;border-radius:999px;font-size:11px;line-height:16px;width:16px;text-align:center}
 .mpwin{position:absolute;inset:0;display:grid;place-items:center;background:#0009;z-index:30}.mpwin>div{background:var(--panel);color:var(--ink);border-radius:16px;padding:24px 28px;text-align:center;display:grid;gap:12px}
 #vE{max-width:1400px;grid-template-columns:minmax(0,330px) minmax(0,1fr) minmax(0,420px);grid-template-areas:"l c r";align-items:start}
 .eqL{grid-area:l}.eqC{grid-area:c}.eqR{grid-area:r}
@@ -450,16 +451,16 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=20"></script>
+<script src="i18n.js?v=21"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=5"></script>
 <script src="combate/reglas.js?v=3"></script>
 <script src="combate/combate.js?v=9"></script>
-<script src="combate/multi.js?v=2"></script>
+<script src="combate/multi.js?v=3"></script>
 <script src="combate/optcombate.js?v=1"></script>
 <script src="combate/figuras.js?v=1"></script>
 <script src="combate/modelos.js?v=13"></script>
-<script src="online/salas.js?v=2"></script>
+<script src="online/salas.js?v=3"></script>
 </head>
 <body>
 <header><div class="in">
@@ -1286,6 +1287,7 @@ async function coShow(){
 }
 function cPick(i){
   if(!CB)return;
+  if(CB.mp&&CB.mp.prepOn()){$('chint').textContent=CB.mp.wait();return}
   if(CB.prep){$('chint').textContent=PREP_HINT;return}
   if(cPlace)cPlaceMode(false);
   const o=CB.L[i];if(!o||o.sep)return;const w=cWhy(o);if(w){$('chint').textContent=w;return}
@@ -1298,6 +1300,7 @@ function cClick(x,y){
   if(cPlace){const S=CB.S,fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(fi>=0){cPk=fi;cDraw();return}if(S.hero.x===x&&S.hero.y===y){cPk=-1;cDraw();return}if(occ(x,y))return;
     if(cPk<0){if(myStart().size&&!myStart().has(x+','+y))return;cHP=[x,y];CB.cfg.hero={...CB.cfg.hero,x,y};if(!CB.played){S.hero.x=x;S.hero.y=y}cPk=0;cDraw();return}
     const f=S.foes[cPk];if(f){f.x=x;f.y=y;cFP=S.foes.map(g=>[g.x,g.y]);CB.cfg.foes=S.foes.map(g=>({x:g.x,y:g.y}));if(!CB.played){S.foes.forEach((g,k)=>{g.x=CB.cfg.foes[k].x;g.y=CB.cfg.foes[k].y})}cPk=(cPk+1)%S.foes.length;cDraw()}return}
+  if(CB.mp&&CB.mp.prepOn()){CB.mp.place(x,y);return}
   if(CB.prep){const S=CB.S,k=x+','+y,fi=S.foes.findIndex(f=>f.x===x&&f.y===y);
     // fase de colocación: clic en un enemigo lo resalta; el siguiente clic en una casilla libre lo mueve; cualquier otro clic cancela
     if(fi>=0){CB.pickF=CB.pickF===fi?null:fi;$('chint').textContent=CB.pickF==null?PREP_HINT:`Muñeco ${S.foes[fi].i} seleccionado: toca una casilla libre para moverlo (otro clic cancela).`;cDraw();return}
@@ -1310,7 +1313,7 @@ function cClick(x,y){
   cAct({t:'move',x,y});
 }
 function cOver(x,y){if(!CB||cPlace)return;const k=x+','+y;if(cHover===k)return;cHover=k;cDraw()}
-function cEnd(){if(CB&&CB.prep){cReady();return}cAct({t:'end'})}
+function cEnd(){if(CB&&CB.mp&&CB.mp.prepOn()){CB.mp.ready();return}if(CB&&CB.prep){cReady();return}cAct({t:'end'})}
 let FQ=[];const cSnapQ=new Set();
 function cFloat(p,txt,col,dy){const [X,Y]=iso(p.x,p.y);FQ.push(`<text x="${X}" y="${Y-82-(dy||0)}" text-anchor="middle" class="fl" fill="${col}">${esc(txt)}</text>`)}
 function cFx(p,cells,col,crit){
@@ -1335,7 +1338,7 @@ function cDraw(){
   let zc=new Set();
   let PV=null;
   if(sel&&cHover){const [hx,hy]=cHover.split(',').map(Number);if(!DCC.whyAt(E2,P,sel,hx,hy)){const zs=sel.g.e.filter(e=>!e[7]&&(isDmg(e[0])||e[0]===5||e[0]===6||e[0]===950||e[0] in MARK)).map(e=>e[6]||'P1');for(const z of zs.length?[...new Set(zs)]:['P1'])for(const [x,y] of DCM.zone(z,hx,hy,ME.x,ME.y,MAP.G))zc.add(x+','+y);PV=DCC.preview(E2,P,CB.sel,hx,hy)}}
-  const RE=sel||cPlace||CB.prep?null:DCC.reach(E2,P);let ed='';
+  const RE=sel||cPlace||CB.prep||(CB.mp&&CB.mp.prepOn())?null:DCC.reach(E2,P);let ed='';
   // ruta prevista hasta la casilla bajo el cursor (verde intenso) y casillas de alcance: azul si se puede lanzar, gris si algo tapa
   let PT=new Map(),PL=null;if(RE&&cHover&&RE.has(cHover)){let n=0;for(let q=RE.get(cHover);q.prev;q=q.prev)n++;PL=RE.get(cHover);let k=n;for(let q=PL;q.prev;q=q.prev)PT.set(q.x+','+q.y,k--)}
   const RC=sel?new Map(DCM.rangeCells(MAP.G,ME,sel.g,P.act?0:P.hero.po,ent,ent).map(c=>[c.x+','+c.y,c.ok&&!DCC.whyAt(E2,P,sel,c.x,c.y)])):null;
@@ -1349,8 +1352,9 @@ function cDraw(){
     if(MAP.G.type(x,y)===2)continue;
     if(MAP.dec&&MAP.G.type(x,y)===3)continue;
     if(MAP.G.type(x,y)===3){h+=`<polygon class="pond" points="${X},${Y-TH/2} ${X+TW/2},${Y} ${X},${Y+TH/2} ${X-TW/2},${Y}"/>`;continue}
-    if(!CB.played&&MAP.st.R.has(k))c+=' sR';else if(!CB.played&&MAP.st.B.has(k))c+=' sB';
-    if(CB.prep&&!cPlace){if(CB.pickF!=null){const pf=S.foes[CB.pickF];if(pf&&pf.x===x&&pf.y===y)c+=' pk';else if(!occ(x,y))c+=' pl'}else if(myStart().has(k)&&!occ(x,y))c+=' pl'}
+    const sp=!CB.played||(CB.mp&&CB.mp.prepOn());if(sp&&MAP.st.R.has(k))c+=' sR';else if(sp&&MAP.st.B.has(k))c+=' sB';
+    if(CB.mp&&CB.mp.prepOn()){if(CB.mp.starts().has(k)&&!occ(x,y))c+=' pl'}
+    else if(CB.prep&&!cPlace){if(CB.pickF!=null){const pf=S.foes[CB.pickF];if(pf&&pf.x===x&&pf.y===y)c+=' pk';else if(!occ(x,y))c+=' pl'}else if(myStart().has(k)&&!occ(x,y))c+=' pl'}
     else if(cPlace){const fi=S.foes.findIndex(f=>f.x===x&&f.y===y);if(cPk<0){if(me)c+=' pk';else if(!occ(x,y)&&(!myStart().size||myStart().has(k)))c+=' pl'}else if(fi===cPk)c+=' pk';else if(!occ(x,y))c+=' pl'}
     else if(sel){if(RC.get(k))c+=' rg'+(foe?' ok':'');else if(RC.has(k))c+=' rgx'}else if(!me&&RE&&RE.has(k))c+=' mv'+(PT.has(k)?' pth':'');
     if(zc.has(k))c+=' zn';
@@ -1384,7 +1388,7 @@ function cDraw(){
   const pImg=k=>{const u=DCO.snapUrl(k);if(u)return `<img src="${u}" alt="">`;const q=k+'|'+CB.cfg.cls+'|'+CB.cfg.sex;if(DCO.has(k)&&!cSnapQ.has(q)){cSnapQ.add(q);DCO.snap(k).then(u=>{if(u&&CB)cDraw()})}return null};
   const PP={m:pImg('h')||DCF.mini(CB.cfg.cls),i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};
   const tlI=(cls,pp,lbl,pc)=>`<li class="${cls}" title="${esc(lbl)}"><span class="pp">${pp}</span><span class="hb"><i style="width:${(100*Math.max(0,pc)).toFixed(1)}%"></i></span><span class="vh">${esc(lbl)}</span></li>`;
-  $('cend').textContent=CB.prep?'Empezar combate':CB.mp&&!CB.mp.mine()?(CB.mp.C.win?'Partida terminada':'Turno rival'):'Fin del turno';$('cend').disabled=!!(CB.mp&&!CB.mp.mine());if(CB.mp)$('ctl').innerHTML=CB.mp.tl();else $('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',(pImg(cMK(q.id))||PP.i),q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i+(f.hp>0?' · '+DCC.apOf(CB.E,S,f).pa+' PA · '+DCC.apOf(CB.E,S,f).pm+' PM':''),f.hp/f.hp0)).join('');
+  $('cend').textContent=CB.mp&&CB.mp.prepOn()?(CB.mp.rdMe()?'Preparado ✓':'Estoy listo'):CB.prep?'Empezar combate':CB.mp&&!CB.mp.mine()?(CB.mp.C.win?'Partida terminada':'Turno rival'):'Fin del turno';$('cend').disabled=!!(CB.mp&&!CB.mp.mine()&&!CB.mp.prepOn());if(CB.mp)$('ctl').innerHTML=CB.mp.tl();else $('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',(pImg(cMK(q.id))||PP.i),q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i+(f.hp>0?' · '+DCC.apOf(CB.E,S,f).pa+' PA · '+DCC.apOf(CB.E,S,f).pm+' PM':''),f.hp/f.hp0)).join('');
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
   $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=P.pa;$('cpmN').textContent=P.pm;
   $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
@@ -1670,10 +1674,12 @@ window.DCHOST={get H(){return H},clsIc,cCfg,cStart,arena,
   // empieza una partida online: mp = {Es, me, cfg, view, run, mine, wait, tl}
   startMP(mp){if(!MAP||MAP.k!=='kano'){mapLoad('kano');$('cmap').value='kano';$('cbd').setAttribute('viewBox',MAP.vb)}
     CB={E:mp.Es[mp.me-1],S:mp.view(),cfg:mp.cfg,mp,key:'mp',log:[],sel:null,busy:false,disp:null,cur:null,prep:false,played:true,get L(){return DCC.spells(this.E,this.shadow||this.S)}};
-    $('csub').textContent=mp.cfg.sub||'';$('ctit').textContent=mp.cfg.sub||'';$('clog').innerHTML='';$('carena').classList.add('mp');cLog('<span class="tn">Turno 1</span>');
+    $('csub').textContent=mp.cfg.sub||'';$('ctit').textContent=mp.cfg.sub||'';$('clog').innerHTML='';$('carena').classList.add('mp');cLog(mp.prepOn()?'<span class="tn">Colocación</span>':'<span class="tn">Turno 1</span>');$('chint').textContent=mp.prepOn()?mp.wait():'';
     cHover=null;cDraw();DCO.state('h',null);cModel(mp.cfg)},
   // otro jugador actuó: estado nuevo desde tu lado y sus eventos (ya con tus ids)
-  remote(ev,a){if(!CB||!CB.mp||CB.busy||(CB.Q&&CB.Q.length))return false;CB.S=CB.mp.view();CB.played=true;cPlay(ev,a);return true}};
+  remote(ev,a){if(!CB||!CB.mp||CB.busy||(CB.Q&&CB.Q.length))return false;CB.S=CB.mp.view();CB.played=true;cPlay(ev,a);return true},
+  // colocación online: estado nuevo sin animación
+  upd(hint){if(!CB||!CB.mp)return;CB.S=CB.mp.view();if(hint!=null)$('chint').textContent=hint;if(!CB.busy)cDraw()},hint(t){$('chint').textContent=t},ok:false};
 window.addEventListener('hashchange',route);
 $('obtn').addEventListener('click',optimize);
 $('ostop').addEventListener('click',()=>{if(RUN)RUN.halt()});
@@ -1736,12 +1742,12 @@ async function getJSON(u,lbl){
       for(const st of E.sets)st.k=st[1].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
       loadEq();$('st').textContent=baseSt+` · ${E.items.length.toLocaleString('es')} objetos`;applyEq();bFromUrl();
     }catch(e){$('st').textContent=baseSt+' · equipamiento no disponible';console.error(e)}
-    route();
+    route();DCHOST.ok=true;
   }catch(e){$('st').textContent='No se pudieron cargar los datos.'}
 })();
 }
 </script>
 <script src="buildcode.js?v=1"></script>
-<script src="online/partidas.js?v=2"></script>
+<script src="online/partidas.js?v=3"></script>
 </body>
 </html>

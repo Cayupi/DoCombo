@@ -6,13 +6,13 @@
    - reduce() es puro (se prueba en Node: tests/salas.test.js). net.local usa BroadcastChannel entre pestañas (?net=local) para probar sin red. */
 (function (root) {
 'use strict';
-const MODES = [1, 2, 3], TEAMS = ['b', 'r'], COUNT_MS = 3000;
+const MODES = [1, 2, 3], TEAMS = ['b', 'r'], COUNT_MS = 3000, TT = [30, 45, 60, 0]; // TT: segundos por turno (0 = sin límite)
 const DIR = 'docombo-salas';
 
 // ---------- lógica pura de la sala ----------
 function create(o) {
   return { lid: o.lid, nm: String(o.nm || '').slice(0, 40), mode: MODES.includes(+o.mode) ? +o.mode : 1, lock: !!o.lock, host: o.host,
-    st: 'lobby', pl: [{ id: o.host, nk: nick(o.nk), tm: 'b', rd: 0, cls: o.cls }], ban: [], seed: 0, t0: 0, v: 1 };
+    tt: TT.includes(+o.tt) ? +o.tt : 30, st: 'lobby', pl: [{ id: o.host, nk: nick(o.nk), tm: 'b', rd: 0, cls: o.cls, dev: o.dev }], ban: [], seed: 0, t0: 0, v: 1 };
 }
 const nick = s => String(s || '').trim().slice(0, 20) || 'Jugador';
 const inTeam = (S, tm) => S.pl.filter(p => p.tm === tm).length;
@@ -24,11 +24,12 @@ function reduce(S0, from, q, now, rnd) {
   const S = JSON.parse(JSON.stringify(S0)), out = [], me = S.pl.find(p => p.id === from), deny = why => ({ S: S0, out: [{ ev: 'deny', to: from, why }] });
   switch (q.op) {
     case 'join':
-      if (S.ban.includes(from)) return deny('ban');
-      if (me) { me.nk = nick(q.nk); if (q.cls != null) me.cls = q.cls; break }
+      // la expulsión vale para ese jugador y para su navegador (dev), aunque recargue o abra otra pestaña
+      if (S.ban.includes(from) || (q.dev && S.ban.includes('d:' + q.dev))) return deny('ban');
+      if (me) { me.nk = nick(q.nk); if (q.cls != null && S.st !== 'play') me.cls = q.cls; if (q.dev) me.dev = q.dev; out.push({ ev: 'state' }); break } // al volver (recarga) recibe el estado aunque no cambie nada
       if (S.st === 'play') return deny('play');
       if (full(S)) return deny('full');
-      S.pl.push({ id: from, nk: nick(q.nk), tm: inTeam(S, 'b') <= inTeam(S, 'r') && inTeam(S, 'b') < S.mode ? 'b' : 'r', rd: 0, cls: q.cls });
+      S.pl.push({ id: from, dev: q.dev, nk: nick(q.nk), tm: inTeam(S, 'b') <= inTeam(S, 'r') && inTeam(S, 'b') < S.mode ? 'b' : 'r', rd: 0, cls: q.cls });
       break;
     case 'team':
       if (!me || S.st === 'play' || !TEAMS.includes(q.tm) || me.tm === q.tm) return { S: S0, out };
@@ -43,7 +44,8 @@ function reduce(S0, from, q, now, rnd) {
     case 'kick': {
       if (from !== S.host || q.who === S.host || S.st === 'play') return { S: S0, out };
       if (!S.pl.some(p => p.id === q.who)) return { S: S0, out };
-      S.pl = S.pl.filter(p => p.id !== q.who); if (!S.ban.includes(q.who)) S.ban.push(q.who);
+      const kd = S.pl.find(p => p.id === q.who).dev;
+      S.pl = S.pl.filter(p => p.id !== q.who); if (!S.ban.includes(q.who)) S.ban.push(q.who); if (kd && !S.ban.includes('d:' + kd)) S.ban.push('d:' + kd);
       out.push({ ev: 'kick', to: q.who }); break;
     }
     case 'tick': break;
@@ -53,11 +55,11 @@ function reduce(S0, from, q, now, rnd) {
   if (S.st === 'count' && !canStart(S)) { S.st = 'lobby'; S.t0 = 0 }
   else if (S.st === 'lobby' && canStart(S)) { S.st = 'count'; S.t0 = now + COUNT_MS; S.seed = (rnd >>> 0) || 1 }
   if (S.st === 'count' && now >= S.t0) S.st = 'play';
-  if (JSON.stringify(S) !== JSON.stringify(S0)) { S.v = S0.v + 1; out.push({ ev: 'state' }) }
+  if (JSON.stringify(S) !== JSON.stringify(S0)) { S.v = S0.v + 1; if (!out.some(m => m.ev === 'state')) out.push({ ev: 'state' }) }
   return { S, out };
 }
 // resumen público que se anuncia en el listado
-const card = S => ({ lid: S.lid, nm: S.nm, mode: S.mode, lock: S.lock, n: S.pl.length, st: S.st === 'count' ? 'lobby' : S.st, hn: (S.pl.find(p => p.id === S.host) || {}).nk || '' });
+const card = S => ({ lid: S.lid, nm: S.nm, mode: S.mode, lock: S.lock, tt: S.tt, n: S.pl.length, st: S.st === 'count' ? 'lobby' : S.st, hn: (S.pl.find(p => p.id === S.host) || {}).nk || '' });
 // orden del listado: primero las que tienen sitio, luego llenas, luego en partida
 function list(cards, mode) {
   const rk = c => c.st === 'play' ? 2 : c.n >= 2 * c.mode ? 1 : 0;
@@ -128,6 +130,6 @@ const net = {
   }
 };
 
-root.DCP = { MODES, COUNT_MS, DIR, create, reduce, canStart, missing, card, list, chan, uid, nick, inTeam, net };
+root.DCP = { MODES, COUNT_MS, TT, DIR, create, reduce, canStart, missing, card, list, chan, uid, nick, inTeam, net };
 if (typeof module !== 'undefined') module.exports = root.DCP;
 })(typeof window !== 'undefined' ? window : globalThis);

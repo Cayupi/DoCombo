@@ -133,6 +133,18 @@ Cerrar sala|Close room|Fermer le salon
 Salir de la sala|Leave room|Quitter le salon
 Eres el anfitrión: puedes expulsar jugadores antes de empezar.|You are the host: you can kick players before the start.|Tu es l'hôte : tu peux expulser des joueurs avant le début.
 La partida empieza cuando todos den listo.|The match starts when everyone is ready.|La partie commence quand tout le monde est prêt.
+Tiempo por turno|Time per turn|Temps par tour
+Sin límite|No limit|Sans limite
+Sin límite de tiempo|No time limit|Sans limite de temps
+La partida ya no existe.|The match no longer exists.|La partie n'existe plus.
+Saliste de la sala.|You left the room.|Tu as quitté le salon.
+Colocación: toca una casilla azul para elegir dónde empiezas y pulsa «Estoy listo».|Placement: tap a blue cell to choose where you start and press "I'm ready".|Placement : touche une case bleue pour choisir où tu commences et appuie sur « Je suis prêt ».
+Colocación: toca una casilla roja para elegir dónde empiezas y pulsa «Estoy listo».|Placement: tap a red cell to choose where you start and press "I'm ready".|Placement : touche une case rouge pour choisir où tu commences et appuie sur « Je suis prêt ».
+Esperando a que los demás estén listos.|Waiting for the others to be ready.|En attente que les autres soient prêts.
+Elige una de las casillas de inicio de tu equipo.|Pick one of your team's starting cells.|Choisis une des cases de départ de ton équipe.
+Ya diste listo: pulsa «Preparado ✓» para cambiar de sitio.|You are ready: press "Ready ✓" to change your spot.|Tu es prêt : appuie sur « Prêt ✓ » pour changer de place.
+Te quedan 10 segundos de turno.|10 seconds left in your turn.|Il te reste 10 secondes de tour.
+¡Empieza el combate!|The fight begins!|Le combat commence !
 Entrando en la sala…|Joining the room…|Connexion au salon…
 Ir a la partida|Go to the match|Aller à la partie
 La partida está en curso.|The match is in progress.|La partie est en cours.
@@ -720,6 +732,7 @@ const R = (L === 'en' ? [
   [/^Build importada\. (\d+) objetos no existen en estos datos y se dejaron vacíos\.$/, 'Build imported. $1 items do not exist in this data and were left empty.'],
   [/^Código de «(.+)» copiado\.$/, 'Code of "$1" copied.'],
   [/^Faltan (\d+) jugadores para llenar la sala\.$/, '$1 more players needed to fill the room.'],
+  [/^(\d+) s por turno$/, '$1 s per turn'],
   [/^Falta que (\d+) jugadores den listo\.$/, 'Waiting for $1 players to get ready.'],
   [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Each team needs $1 player(s).'],
   [/^Todos listos\. La partida empieza en (\d+)…$/, 'Everyone is ready. The match starts in $1…'],
@@ -742,6 +755,7 @@ const R = (L === 'en' ? [
   [/^Build importada\. (\d+) objetos no existen en estos datos y se dejaron vacíos\.$/, "Build importé. $1 objets n'existent pas dans ces données et ont été laissés vides."],
   [/^Código de «(.+)» copiado\.$/, 'Code de « $1 » copié.'],
   [/^Faltan (\d+) jugadores para llenar la sala\.$/, 'Il manque $1 joueurs pour remplir le salon.'],
+  [/^(\d+) s por turno$/, '$1 s par tour'],
   [/^Falta que (\d+) jugadores den listo\.$/, 'En attente de $1 joueurs prêts.'],
   [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Chaque équipe doit avoir $1 joueur(s).'],
   [/^Todos listos\. La partida empieza en (\d+)…$/, 'Tout le monde est prêt. La partie commence dans $1…'],

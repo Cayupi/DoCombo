@@ -13,6 +13,8 @@
       turno de su dueño (en el simulador, al final de la ronda): un efecto de 1 turno dura hasta tu turno siguiente.
    M3 Los buffs de un jugador (también los «−resistencias a los enemigos») solo cuentan durante su turno, como en el
       simulador; los escudos sí protegen en el turno rival (absorben el daño antes que la vida).
+   Colocación: antes del turno 1 cada jugador elige una casilla de inicio de su equipo ({t:'place',x,y}) y da listo
+      ({t:'ready',rd}); con todos listos, o con {t:'go'}, empieza el combate.
    M4 Al morir un personaje mueren sus invocaciones; gana el equipo que deja sin personajes vivos al otro. */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
@@ -69,8 +71,8 @@
       P.push({ k, tm: p.tm, nk: p.nk, cls: p.cls, sex: p.sex, pid: p.pid, ini: p.ini || 0, tk: p.cfg.tackle || 0, d0: { ...NEUTRAL_D0, ...(p.cfg.d0 || {}) },
         fb: { ...E.hb }, hero: { ...S.hero, eh: 0, dmg: 0, dead: 0 }, st, inv: [] });
     });
-    const C = { v: 1, round: 1, cur: 0, ord: order(P), P, rng: { s: (o.seed >>> 0) || 1, n: 0 }, seed: (o.seed >>> 0) || 1, win: null, apm: [], tb: [], nTb: 0, dly: [], pend: [], n: 0, nb: 0 };
-    const ev = []; begin(C, Es, ev);
+    const C = { v: 1, prep: o.starts ? { rd: {} } : null, starts: o.starts || null, round: 1, cur: 0, ord: order(P), P, rng: { s: (o.seed >>> 0) || 1, n: 0 }, seed: (o.seed >>> 0) || 1, win: null, apm: [], tb: [], nTb: 0, dly: [], pend: [], n: 0, nb: 0 };
+    const ev = []; if (!C.prep) begin(C, Es, ev);
     return { C, Es, ev };
   }
   // M1: equipos alternos, empieza el equipo del más rápido; dentro de cada equipo de más a menos iniciativa
@@ -138,12 +140,29 @@
   // a = {t:'move'|'cast'|'end', …} del jugador del puesto k. Devuelve eventos con ids neutrales.
   function act(C, Es, k, a, R) {
     if (C.win) return { ok: false, why: 'fin', ev: [] };
+    if (C.prep) return prep(C, Es, k, a);
     if (k !== active(C)) return { ok: false, why: 'turno', ev: [] };
     if (a.t === 'end') { const ev = []; end(C, Es, ev); C.n++; return { ok: true, ev } }
     const S = view(C, Es, k), r = DCC.apply(Es[k - 1], S, a, R);
     if (!r.ok) return r;
     back(C, S, k); const ev = evFrom(r.ev, C, k); deathsAll(C, ev); C.n++;
     return { ...r, ev };
+  }
+  // fase de colocación: cada jugador elige una casilla libre de inicio de su equipo y da listo; con todos listos
+  // (o con {t:'go'}, que manda el anfitrión al acabarse el tiempo) empieza el turno del primero
+  function prep(C, Es, k, a) {
+    const p = C.P[k - 1], ev = [];
+    if (a.t === 'place') {
+      if (!C.starts[p.tm].some(([x, y]) => x === a.x && y === a.y)) return { ok: false, why: 'casilla', ev };
+      const o = C.P.find(q => q !== p && q.hero.x === a.x && q.hero.y === a.y);
+      if (o && o.tm !== p.tm) return { ok: false, why: 'ocupada', ev };
+      if (o) { o.hero.x = p.hero.x; o.hero.y = p.hero.y; ev.push({ k: 'tp', who: 'P' + o.k, x: o.hero.x, y: o.hero.y, swap: 1 }) } // con un aliado se cambia el sitio
+      p.hero.x = a.x; p.hero.y = a.y; ev.push({ k: 'tp', who: 'P' + k, x: a.x, y: a.y });
+    } else if (a.t === 'ready') { C.prep.rd[k] = a.rd ? 1 : 0; ev.push({ k: 'ready', who: 'P' + k, on: C.prep.rd[k] }) }
+    else if (a.t !== 'go') return { ok: false, why: 'colocacion', ev };
+    C.n++;
+    if (a.t === 'go' || C.P.every(q => C.prep.rd[q.k])) { C.prep = null; ev.push({ k: 'fight' }); begin(C, Es, ev) }
+    return { ok: true, ev };
   }
   // héroes muertos (y sus invocaciones, M4) y fin del combate
   function deathsAll(C, ev) {
@@ -204,7 +223,7 @@
     }
   }
   // turno de quién: puesto activo, ronda y el orden con nombres (para la fila de turnos)
-  const info = C => ({ k: active(C), round: C.round, win: C.win, ord: C.ord.map(k => { const p = C.P[k - 1]; return { k, tm: p.tm, nk: p.nk, cls: p.cls, hp: p.hero.hp, hpMax: p.hero.hpMax, dead: p.hero.hp <= 0 } }) });
+  const info = C => ({ prep: !!C.prep, rd: C.prep ? C.prep.rd : {}, k: active(C), round: C.round, win: C.win, ord: C.ord.map(k => { const p = C.P[k - 1]; return { k, tm: p.tm, nk: p.nk, cls: p.cls, hp: p.hero.hp, hpMax: p.hero.hpMax, dead: p.hero.hp <= 0 } }) });
 
   return { create, order, view, back, act, end, info, active, evTo, evFrom, idTo, idFrom };
 });
