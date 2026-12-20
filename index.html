@@ -43,7 +43,7 @@ header p{margin:8px 0 0;color:#d6d2ee;max-width:60ch;font-size:15px}
 .nav a:hover{color:#fff;background:#ffffff12}
 .nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
 .nav a:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
-@media(max-width:700px){header .in{grid-template-columns:minmax(0,1fr)}#st{text-align:start}.nav a{flex:1;justify-content:center;padding-inline:8px}}
+@media(max-width:700px){header .in{grid-template-columns:minmax(0,1fr)}#st{text-align:start}.nav a{flex:1;justify-content:center;padding-inline:4px;font-size:clamp(12px,3.4vw,16px);text-align:center}.nav{gap:2px}}
 main{max-width:1240px;margin:auto;padding:22px 16px 60px;display:grid;gap:18px;grid-template-columns:minmax(0,360px) minmax(0,1fr)}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 section.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--sh)}
@@ -433,13 +433,18 @@ image.dec{pointer-events:none}
 .ochart circle{fill:var(--panel);stroke:var(--sup);stroke-width:1.5;r:2.5px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr.row{display:grid;padding-block:10px}.stack tr.row td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack tr.row td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-size:12px;color:var(--mute)}.stack td:empty{display:none}.det td{display:block}tbody tr.row:first-child td{background:none}}
 </style>
-<script src="i18n.js?v=13"></script>
+<script src="i18n.js?v=14"></script>
 <script src="mapas.js?v=1"></script>
 <script src="combate/motor.js?v=4"></script>
 <script src="combate/reglas.js?v=2"></script>
 <script src="combate/combate.js?v=5"></script>
 <script src="combate/figuras.js?v=1"></script>
+<<<<<<< HEAD
 <script src="combate/modelos.js?v=11"></script>
+<script src="online/salas.js?v=1"></script>
+=======
+<script src="combate/modelos.js?v=12"></script>
+>>>>>>> efd3804 (Simulador: árbol del Kanojedo tapa a quien está detrás, color de las animaciones (desplazamiento del colorTransform) y retratos de invocaciones)
 </head>
 <body>
 <header><div class="in">
@@ -447,7 +452,7 @@ image.dec{pointer-events:none}
 <p>Calcula el daño de cada hechizo contra un monstruo, busca el combo que más pega con tus PA y pruébalo en el tablero.</p>
 <a class="cred" href="https://dofusdb.fr" target="_blank" rel="noopener">Datos de DofusDB</a></div>
 <div id="st" aria-live="polite">Cargando datos…</div>
-<nav class="nav" aria-label="Secciones"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a><a href="#combate" id="nC">Simulador</a></nav>
+<nav class="nav" aria-label="Secciones"><a href="#dano" id="nD">Daño</a><a href="#equipo" id="nE">Equipamiento</a><a href="#combate" id="nC">Simulador</a><a href="#partidas" id="nP">Partidas</a></nav>
 </div></header>
 
 <main id="vD">
@@ -647,6 +652,7 @@ image.dec{pointer-events:none}
 </div>
 </main>
 
+<main id="vP" hidden></main>
 
 <dialog id="cld" aria-labelledby="cldt">
 <div class="pkh"><div class="top" style="margin:0"><h2 id="cldt" style="margin:0">Elige tu clase</h2><div class="sexsw" id="sexsw" role="radiogroup" aria-label="Sexo"><button type="button" role="radio" data-sex="m" aria-label="Masculino" title="Masculino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="14.5" r="5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6"/><path d="M13.5 10.5 20 4M14.5 4H20v5.5" fill="none" stroke="#1e9bd0" stroke-width="2.6" stroke-linecap="square"/></svg></button><button type="button" role="radio" data-sex="f" aria-label="Femenino" title="Femenino"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="5.5" fill="none" stroke="#e8407a" stroke-width="2.6"/><path d="M12 14v8M8 18.5h8" fill="none" stroke="#e8407a" stroke-width="2.6"/></svg></button></div><button class="btn" id="cldx">Cerrar</button></div></div>
@@ -995,7 +1001,7 @@ function mapLoad(k){
   // decorado del mapa sacado del cliente (imagen a 1x en píxeles de Dofus: casilla de 86x43 -> TWxTH)
   let dec=null,vb=`0 0 900 ${VH}`;const D=m.decor;
   if(D){const s=TW/86,[x0,y0]=m.o,at=()=>[OX-(x0-y0)*TW/2+(D.px-43)*s,OY+TH/2-(x0+y0)*TH/2+(D.py-21.5)*s];let [rx,ry]=at();
-    if(ry<6){OY+=6-ry;[rx,ry]=at()}dec={src:D.src,x:rx,y:ry,w:D.w*s,h:D.h*s};VH=Math.max(VH,Math.ceil(ry+dec.h+6),Math.ceil(OY+s1*TH/2+TH+40));
+    if(ry<6){OY+=6-ry;[rx,ry]=at()}dec={src:D.src,x:rx,y:ry,w:D.w*s,h:D.h*s,fg:(D.fg||[]).map(f=>{const bx=rx+f.bx*s,by=ry+f.by*s;let c=null,dm=1e9;for(const q of cells){const [x,y]=q.split(',').map(Number),[X,Y]=[OX+(x-y)*TW/2,OY+(x+y)*TH/2+TH/2],d=(X-bx)**2+(Y-by)**2;if(d<dm){dm=d;c=[x,y]}}return{src:f.src,x:rx+f.x*s,y:ry+f.y*s,w:f.w*s,h:f.h*s,cx:c[0],cy:c[1]}})};VH=Math.max(VH,Math.ceil(ry+dec.h+6),Math.ceil(OY+s1*TH/2+TH+40));
     const vx=Math.min(0,Math.floor(rx-6)),vw=Math.max(900,Math.ceil(rx+dec.w+6))-vx;vb=`${vx} 0 ${vw} ${VH}`}
   MAP={k:m===all[k]?k:'ent',n:m.n,dec,vb,cells,obs,holes,st,eq:m.eq||'R',me:{x:m.me[0],y:m.me[1]},fo:m.fo,G:DCM.fromRows(m===all[k]?k:'ent',m)};
 }
@@ -1234,9 +1240,10 @@ function cDraw(){
   for(const w of S.walls||[]){const a=S.inv.find(q=>q.id===w.a),b=S.inv.find(q=>q.id===w.b);if(!a||!b)continue;const [X0,Y0]=iso(a.x,a.y),[X1,Y1]=iso(b.x,b.y);h+=`<line class="wl" x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y1}" stroke="${WC[w.mid]||'#e0603a'}"/>`}
   for(const p of S.portals||[]){const [X,Y]=iso(p.x,p.y);h+=`<ellipse class="pt ${p.off>0?'off':'on'}" cx="${X}" cy="${Y}" rx="${TW/2-9}" ry="${TH/2-5}"><title>Portal${p.off>0?' (desactivado)':''}</title></ellipse>`}
   const at=o=>CB.disp&&CB.disp.id===o.id?{x:CB.disp.x,y:CB.disp.y}:{x:o.x,y:o.y};
-  const toks=[...S.foes.map(f=>({...f,...at(f),t:'f'})),...S.inv.filter(q=>q.hp>0).map(q=>({...at(q),id:q.id,mid:q.mid,n:q.n,t:'i',on:q.id===S.act||q.id===CB.cur})),{...at(S.hero),t:'m'},...(MAP.dec?[]:MAP.obs.map(([x,y])=>({x,y,t:'o'})))].sort((p,q)=>p.x+p.y-q.x-q.y);
+  const toks=[...S.foes.map(f=>({...f,...at(f),t:'f'})),...S.inv.filter(q=>q.hp>0).map(q=>({...at(q),id:q.id,mid:q.mid,n:q.n,t:'i',on:q.id===S.act||q.id===CB.cur})),{...at(S.hero),t:'m'},...(MAP.dec?MAP.dec.fg.map(f=>({x:f.cx,y:f.cy,t:'d',f})):MAP.obs.map(([x,y])=>({x,y,t:'o'})))].sort((p,q)=>p.x+p.y-q.x-q.y||(p.t==='d')-(q.t==='d'));
   h+=DCO.fxSvg(true);
   for(const t of toks){const [X,Y]=iso(t.x,t.y);
+    if(t.t==='d'){const f=t.f;h+=`<image class="dfg" href="${f.src}" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" preserveAspectRatio="none" pointer-events="none"/>`;continue}
     if(t.t==='o'){h+=`<g class="tok"><polygon points="${X},${Y-TH/2-30} ${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X-TW/2},${Y-30}" class="obt"/><polygon points="${X-TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X-TW/2},${Y}" class="obl"/><polygon points="${X+TW/2},${Y-30} ${X},${Y+TH/2-30} ${X},${Y+TH/2} ${X+TW/2},${Y}" class="obr"/></g>`;continue}
     if(t.t==='i'){const K=cMK(t.id);if(DCO.has(K)){h+=`<g class="tok${t.on?' act':''}" data-id="${t.id}"><ellipse cx="${X}" cy="${Y}" rx="15" ry="7" fill="#0005"/><g transform="translate(${X},${Y})"><title>${esc(t.n)}</title>${DCO.svg(K)}</g></g>`;continue}cInvModel(t,K);h+=`<g class="tok${t.on?' act':''}" data-id="${t.id}"><title>${esc(t.n)}</title><ellipse cx="${X}" cy="${Y}" rx="15" ry="7" fill="#0005"/><g class="idle" style="transform-origin:${X}px ${Y}px"><path d="M${X-13},${Y-3} Q${X-14},${Y-30} ${X},${Y-32} Q${X+14},${Y-30} ${X+13},${Y-3} Q${X},${Y+2} ${X-13},${Y-3} Z" fill="#4fae8a" stroke="#1e5a44" stroke-width="1.5"/><circle cx="${X-4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X+4.5}" cy="${Y-19}" r="3.2" fill="#fff"/><circle cx="${X-4}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><circle cx="${X+5}" cy="${Y-18.5}" r="1.5" fill="#1b1b1b"/><path d="M${X-6},${Y-31} l-3,-7 M${X+6},${Y-31} l3,-7" stroke="#1e5a44" stroke-width="2" stroke-linecap="round"/></g></g>`;continue}
     const hb=t.t==='f'&&DCO.has('F'+t.id)?114:68;
@@ -1253,7 +1260,11 @@ function cDraw(){
   const pImg=k=>{const u=DCO.snapUrl(k);if(u)return `<img src="${u}" alt="">`;const q=k+'|'+CB.cfg.cls+'|'+CB.cfg.sex;if(DCO.has(k)&&!cSnapQ.has(q)){cSnapQ.add(q);DCO.snap(k).then(u=>{if(u&&CB)cDraw()})}return null};
   const PP={m:pImg('h')||DCF.mini(CB.cfg.cls),i:'<svg viewBox="0 0 40 40"><path d="M9 36 Q8 12 20 10 Q32 12 31 36 Z" fill="#4fae8a"/><circle cx="16" cy="21" r="3" fill="#fff"/><circle cx="24" cy="21" r="3" fill="#fff"/></svg>',f:'<svg viewBox="0 0 40 40"><path d="M9 38 Q6 14 20 6 Q34 14 31 38 Z" fill="#a8743f"/><path d="M14 18 l4 4 m0 -4 l-4 4 M22 18 l4 4 m0 -4 l-4 4" stroke="#3b2410" stroke-width="2"/></svg>'};
   const tlI=(cls,pp,lbl,pc)=>`<li class="${cls}" title="${esc(lbl)}"><span class="pp">${pp}</span><span class="hb"><i style="width:${(100*Math.max(0,pc)).toFixed(1)}%"></i></span><span class="vh">${esc(lbl)}</span></li>`;
+<<<<<<< HEAD
   $('cend').textContent=CB.prep?'Empezar combate':'Fin del turno';$('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',PP.i,q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i+(f.hp>0?' · '+DCC.apOf(CB.E,S,f).pa+' PA · '+DCC.apOf(CB.E,S,f).pm+' PM':''),f.hp/f.hp0)).join('');
+=======
+  $('cend').textContent=CB.prep?'Empezar combate':'Fin del turno';$('ctl').innerHTML=`<li class="tn">${CB.prep?'Colocación':'Turno '+S.turn}</li>`+tlI(!CB.cur&&!S.act?'on':'',PP.m,'Tú',S.hero.hp/Math.max(1,S.hero.hpMax))+S.inv.filter(q=>q.hp>0&&!q.bomb).map(q=>tlI(q.id===S.act||q.id===CB.cur?'on':'',(pImg(cMK(q.id))||PP.i),q.n,q.hp/Math.max(1,q.sa.hp))).join('')+S.foes.map(f=>tlI((f.id===CB.cur?'on':'')+(f.hp<=0?' dead':''),pImg('F'+f.id)||PP.f,'Muñeco '+f.i,f.hp/f.hp0)).join('');
+>>>>>>> efd3804 (Simulador: árbol del Kanojedo tapa a quien está detrás, color de las animaciones (desplazamiento del colorTransform) y retratos de invocaciones)
   $('cmute').textContent=cMute?'Sonido: no':'Sonido: sí';$('cmute').setAttribute('aria-pressed',!cMute);
   $('cpv').textContent=S.act?f1(ME.hp):f1(S.hero.hp)+(cSh()?' +'+f1(cSh()):'');$('cpaN').textContent=P.pa;$('cpmN').textContent=P.pm;
   $('csb').innerHTML=CB.L.map((o,i)=>{if(o.sep)return '<span class="sep" aria-hidden="true"></span>';const w=cWhy(o),cd=S.cd[o.s.id];
@@ -1422,7 +1433,7 @@ function pkEquip(id){const it=IT.get(id),sk=slotFor(it);if(!sk)return;
     if(sk==='d1'&&it[2]===PRISMA&&prev&&prev[2]!==PRISMA&&prev[0]!==id){const f=['d2','d3','d4','d5','d6'].find(k=>!EQ[k]);if(f)EQ[f]=prev[0]}}
   EQ[sk]=id;pkClose();eqRender()}
 
-function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',d=!e&&!c;if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(!c){DCO.unload();cSnapQ.clear();cInvP.clear()}if(e)eqRender();else{render();if(c){cInit();arena(true);if(CB&&CB.cfg)cModel(CB.cfg)}}}
+function route(){const h=location.hash,e=h==='#equipo',c=h==='#combate',pp=h==='#partidas',d=!e&&!c&&!pp;$('vP').hidden=!pp;$('nP').setAttribute('aria-current',pp?'page':'false');if(pp&&window.DCPUI)DCPUI.show();if(!c&&$('carena')&&!$('carena').hidden)arena(false);$('vE').hidden=!e;$('vC').hidden=!c;$('vD').hidden=!d;$('nE').setAttribute('aria-current',e?'page':'false');$('nC').setAttribute('aria-current',c?'page':'false');$('nD').setAttribute('aria-current',d?'page':'false');if(!c){DCO.unload();cSnapQ.clear();cInvP.clear()}if(e)eqRender();else{render();if(c){cInit();arena(true);if(CB&&CB.cfg)cModel(CB.cfg)}}}
 
 const f1=x=>x.toLocaleString('es',{maximumFractionDigits:0});
 function render(){
@@ -1479,6 +1490,8 @@ for(const id of ['pq','plv'])$(id).addEventListener('input',()=>{PK.lim=240;pkLi
 $('clr').addEventListener('click',()=>{EQ={};eqRender()});
 for(const id of ['roll','scr','bV','bW','bF','bI','bS','bA'])$(id).addEventListener('input',eqRender);
 $('ue').addEventListener('input',()=>{applyEq();saveEq();render()});
+// puente para online/partidas.js (este bloque no deja nada global)
+window.DCHOST={get H(){return H},clsIc,cCfg,cStart,arena};
 window.addEventListener('hashchange',route);
 $('obtn').addEventListener('click',optimize);
 $('ostop').addEventListener('click',()=>{if(RUN)RUN.halt()});
@@ -1545,5 +1558,6 @@ async function getJSON(u,lbl){
 })();
 }
 </script>
+<script src="online/partidas.js?v=1"></script>
 </body>
 </html>

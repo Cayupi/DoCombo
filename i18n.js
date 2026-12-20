@@ -83,6 +83,62 @@ Daño|Damage|Dégâts
 Equipamiento|Equipment|Équipement
 Combate|Combat|Combat
 Simulador|Simulator|Simulateur
+Partidas|Matches|Parties
+Partidas online|Online matches|Parties en ligne
+Partida online|Online match|Partie en ligne
+Juega contra otros jugadores: crea una sala o entra en una de la lista.|Play against other players: create a room or join one from the list.|Joue contre d'autres joueurs : crée un salon ou rejoins-en un de la liste.
+Tu nombre|Your name|Ton nom
+Tu clase|Your class|Ta classe
+Crear sala|Create room|Créer un salon
+Nombre de la sala|Room name|Nom du salon
+Modo|Mode|Mode
+Acceso|Access|Accès
+Abierta|Open|Ouvert
+Con clave|Password|Mot de passe
+Clave|Password|Mot de passe
+Cancelar|Cancel|Annuler
+Sala con clave|Password-protected room|Salon protégé
+Clave de la sala|Room password|Mot de passe du salon
+Entrar|Join|Rejoindre
+Todas|All|Tous
+Filtrar por modo|Filter by mode|Filtrer par mode
+Salas|Rooms|Salons
+Anfitrión:|Host:|Hôte :
+Anfitrión|Host|Hôte
+En partida|In a match|En partie
+Llena|Full|Plein
+Esperando jugadores|Waiting for players|En attente de joueurs
+No hay salas abiertas.|No open rooms.|Aucun salon ouvert.
+Crea una y comparte el enlace de la página con tus amigos.|Create one and share the page link with your friends.|Crées-en un et partage le lien de la page avec tes amis.
+Equipo azul|Blue team|Équipe bleue
+Equipo rojo|Red team|Équipe rouge
+Esperando|Waiting|En attente
+Preparado|Ready|Prêt
+Preparado ✓|Ready ✓|Prêt ✓
+Estoy listo|I'm ready|Je suis prêt
+Expulsar|Kick|Expulser
+Expulsar a este jugador de la sala|Kick this player from the room|Expulser ce joueur du salon
+Cambiarme a este equipo|Switch to this team|Passer dans cette équipe
+Sitio libre|Free slot|Place libre
+Cerrar sala|Close room|Fermer le salon
+Salir de la sala|Leave room|Quitter le salon
+Eres el anfitrión: puedes expulsar jugadores antes de empezar.|You are the host: you can kick players before the start.|Tu es l'hôte : tu peux expulser des joueurs avant le début.
+La partida empieza cuando todos den listo.|The match starts when everyone is ready.|La partie commence quand tout le monde est prêt.
+Entrando en la sala…|Joining the room…|Connexion au salon…
+Ir a la partida|Go to the match|Aller à la partie
+La partida está en curso.|The match is in progress.|La partie est en cours.
+Falta 1 jugador para llenar la sala.|1 more player needed to fill the room.|Il manque 1 joueur pour remplir le salon.
+Falta que 1 jugador dé listo.|Waiting for 1 player to get ready.|En attente d'1 joueur prêt.
+Entendido|OK|Compris
+El anfitrión te expulsó de esta sala.|The host kicked you from this room.|L'hôte t'a expulsé de ce salon.
+El anfitrión te expulsó de la sala.|The host kicked you from the room.|L'hôte t'a expulsé du salon.
+La partida ya empezó.|The match has already started.|La partie a déjà commencé.
+La sala está llena.|The room is full.|Le salon est plein.
+Ese equipo ya está completo.|That team is already full.|Cette équipe est déjà complète.
+Clave incorrecta o la sala ya no existe.|Wrong password or the room no longer exists.|Mot de passe incorrect ou le salon n'existe plus.
+El anfitrión cerró la sala.|The host closed the room.|L'hôte a fermé le salon.
+No se pudo conectar con el servidor de partidas. Prueba de nuevo en un momento.|Could not connect to the match server. Try again in a moment.|Impossible de se connecter au serveur de parties. Réessaie dans un instant.
+tú|you|toi
 Cargando datos…|Loading data…|Chargement des données…
 Cargando|Loading|Chargement
 No se pudieron cargar los datos.|Could not load the data.|Impossible de charger les données.
@@ -586,6 +642,11 @@ for (const line of T.split('\n')) { const p = line.split('|'); if (p.length === 
 const TAKEN = new Set(D.values());
 // reglas con capturas: van antes de los fragmentos
 const R = (L === 'en' ? [
+  [/^Faltan (\d+) jugadores para llenar la sala\.$/, '$1 more players needed to fill the room.'],
+  [/^Falta que (\d+) jugadores den listo\.$/, 'Waiting for $1 players to get ready.'],
+  [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Each team needs $1 player(s).'],
+  [/^Todos listos\. La partida empieza en (\d+)…$/, 'Everyone is ready. The match starts in $1…'],
+  [/^No hay salas (\d+v\d+) abiertas\.$/, 'No open $1 rooms.'],
   [/^Hechizos de (.+)$/, '$1 spells'],
   [/Puntos de característica: (.+?) de (.+?) usados/, 'Characteristic points: $1 of $2 used'],
   [/(\d) PA usados/, '$1 AP used'],
@@ -595,6 +656,11 @@ const R = (L === 'en' ? [
   [/(\d+) de (\d+) por ahora/, '$1 of $2 so far'],
   [/^Muñeco (\d+) seleccionado: toca una casilla libre para moverlo \(otro clic cancela\)\.$/, 'Dummy $1 selected: tap a free cell to move it (any other click cancels).'],
 ] : [
+  [/^Faltan (\d+) jugadores para llenar la sala\.$/, 'Il manque $1 joueurs pour remplir le salon.'],
+  [/^Falta que (\d+) jugadores den listo\.$/, 'En attente de $1 joueurs prêts.'],
+  [/^Los equipos deben tener (\d+) jugador(?:es)? cada uno\.$/, 'Chaque équipe doit avoir $1 joueur(s).'],
+  [/^Todos listos\. La partida empieza en (\d+)…$/, 'Tout le monde est prêt. La partie commence dans $1…'],
+  [/^No hay salas (\d+v\d+) abiertas\.$/, 'Aucun salon $1 ouvert.'],
   [/^Hechizos de ([AEIOUYaeiouy].*)$/, "Sorts d'$1"],
   [/^Hechizos de (.+)$/, 'Sorts de $1'],
   [/Puntos de característica: (.+?) de (.+?) usados/, 'Points de caractéristiques : $1 sur $2 utilisés'],

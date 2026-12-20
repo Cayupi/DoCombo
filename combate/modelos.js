@@ -39,12 +39,12 @@
       let q = off[i]; const end = i + 1 < n ? off[i + 1] : buf.byteLength, recs = [];
       while (q < end) {
         const idx = dv.getUint16(q, true), fl = dv.getUint16(q + 2, true); q += 4;
-        let g = -1, s = -1, x = 0, col = null, m = null;
+        let g = -1, s = -1, x = 0, col = null, m = null, add = null;
         if (fl & 0x21) { g = dv.getInt16(q, true); s = dv.getInt16(q + 2, true); x = dv.getUint32(q + 4, true); q += 8 }
         if (fl & 0x04) { col = [u8[q] / 127, u8[q + 1] / 127, u8[q + 2] / 127, u8[q + 3] / 127]; q += 4 }
-        if (fl & 0x08) q += 4;
+        if (fl & 0x08) { add = [dv.getInt8(q) / 127, dv.getInt8(q + 1) / 127, dv.getInt8(q + 2) / 127, dv.getInt8(q + 3) / 127]; q += 4 }
         if (fl & 0x10) { m = []; for (let k = 0; k < 6; k++) m.push(dv.getFloat32(q + 4 * k, true)); q += 24 }
-        recs.push([idx, fl, g, s, x, col, m]);
+        recs.push([idx, fl, g, s, x, col, m, add]);
       }
       f.push(recs);
     }
@@ -61,18 +61,19 @@
     const o = { alpha: true, premultipliedAlpha: true, antialias: true };
     const gl = c.getContext('webgl2', o) || c.getContext('webgl', o);
     if (!gl) return GL;
-    const vs = `attribute vec2 p;attribute vec2 uv;attribute vec4 c;uniform vec4 T;uniform vec2 R;varying vec2 t;varying vec4 k;
-      void main(){gl_Position=vec4((T.x+p.x*T.z)/R.x*2.0-1.0,1.0-(T.y-p.y*T.w)/R.y*2.0,0.0,1.0);t=uv;k=c;}`;
-    const fs = `precision mediump float;varying vec2 t;varying vec4 k;uniform sampler2D s;
-      void main(){vec4 x=texture2D(s,t);gl_FragColor=vec4(min(x.rgb*k.rgb,vec3(x.a))*k.a,x.a*k.a);}`;
+    const vs = `attribute vec2 p;attribute vec2 uv;attribute vec4 c;attribute vec4 d;uniform vec4 T;uniform vec2 R;varying vec2 t;varying vec4 k;varying vec4 e;
+      void main(){gl_Position=vec4((T.x+p.x*T.z)/R.x*2.0-1.0,1.0-(T.y-p.y*T.w)/R.y*2.0,0.0,1.0);t=uv;k=c;e=d;}`;
+    const fs = `precision mediump float;varying vec2 t;varying vec4 k;varying vec4 e;uniform sampler2D s;
+      void main(){vec4 x=texture2D(s,t);float m=clamp(k.a+e.a,0.0,1.0);gl_FragColor=vec4(min(x.rgb*k.rgb+e.rgb*x.a,vec3(x.a))*m,x.a*m);}`; // color del clip: multiplicador k y desplazamiento e (colorTransform)
     const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o };
     try {
       const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
       const L = n => gl.getAttribLocation(pr, n), buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(L('p')); gl.vertexAttribPointer(L('p'), 2, gl.FLOAT, false, 32, 0);
-      gl.enableVertexAttribArray(L('uv')); gl.vertexAttribPointer(L('uv'), 2, gl.FLOAT, false, 32, 8);
-      gl.enableVertexAttribArray(L('c')); gl.vertexAttribPointer(L('c'), 4, gl.FLOAT, false, 32, 16);
+      gl.enableVertexAttribArray(L('p')); gl.vertexAttribPointer(L('p'), 2, gl.FLOAT, false, 48, 0);
+      gl.enableVertexAttribArray(L('uv')); gl.vertexAttribPointer(L('uv'), 2, gl.FLOAT, false, 48, 8);
+      gl.enableVertexAttribArray(L('c')); gl.vertexAttribPointer(L('c'), 4, gl.FLOAT, false, 48, 16);
+      gl.enableVertexAttribArray(L('d')); gl.vertexAttribPointer(L('d'), 4, gl.FLOAT, false, 48, 32);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       GL = { gl, c, uT: gl.getUniformLocation(pr, 'T'), uR: gl.getUniformLocation(pr, 'R'), w2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext };
       c.className = 'dcocv';
@@ -226,9 +227,9 @@
       A._s = []; const slotRef = {}, refM = {}, refC = {};
       for (let k = 0; k < A.n; k++) {
         const draw = [];
-        for (const [i, fl, g, s, x, col, m] of A.f[k]) {
+        for (const [i, fl, g, s, x, col, m, add] of A.f[k]) {
           const ref = (fl & 0x21) ? (s >= 0 ? 's' + s : 'g' + g) : slotRef[i]; slotRef[i] = ref;
-          if (m) refM[ref] = frT(m); if (col) refC[ref] = col; draw.push([i, ref, x]);
+          if (m) refM[ref] = frT(m); if (col || add) { const o = refC[ref] || [1, 1, 1, 1, 0, 0, 0, 0]; refC[ref] = [...(col || o.slice(0, 4)), ...(add || o.slice(4))] } draw.push([i, ref, x]);
         }
         draw.sort((a, b) => a[0] - b[0]);
         A._s.push(draw.map(([, ref, x]) => [ref, x, ref && refM[ref], ref && refC[ref]]));
@@ -240,9 +241,9 @@
     const B = A.B, EX = B.ex || [], list = frameList(A, f);
     // ranuras animadas aparte: si su padre (x 2) las contiene, se dibujan en su sitio dentro del padre (orden del juego)
     ctx.active = new Map(); ctx.done = new Set();
-    for (const d of list) if (d[0] && d[0][0] === 's' && d[2]) ctx.active.set(EX[+d[0].slice(1)], [d[2], d[3] || [1, 1, 1, 1]]);
+    for (const d of list) if (d[0] && d[0][0] === 's' && d[2]) ctx.active.set(EX[+d[0].slice(1)], [d[2], d[3] || [1, 1, 1, 1, 0, 0, 0, 0]]);
     for (const [ref, x, M, tint] of list) {
-      if (!ref || !M) continue; const t = tint || [1, 1, 1, 1];
+      if (!ref || !M) continue; const t = tint || [1, 1, 1, 1, 0, 0, 0, 0];
       if (ref[0] === 's' && ctx.done.has(EX[+ref.slice(1)])) continue;
       if (ref[0] === 's') { const nm = EX[+ref.slice(1)], G = ctx.idx[nm] || (B.parts[nm] && B); ctx.done.add(nm); if (G) part(ctx, G, nm, M, [1, 1, 1], t, 0, x === 2) }
       else { const nm = 'sprite_' + ref.slice(1); if (B.parts[nm]) part(ctx, B, nm, M, [1, 1, 1], t, 0, false) }
@@ -272,10 +273,10 @@
   function mesh(ctx, G, c, M, col, t) {
     if (!c) return; const [sv, , si, ic] = c, V = G.V, I = G.I;
     let b = ctx.out[ctx.out.length - 1]; if (!b || b.tk !== G.tk) ctx.out.push(b = { tk: G.tk, v: [] });
-    const a = b.v, r = col[0] * t[0], g = col[1] * t[1], bl = col[2] * t[2], al = t[3];
+    const a = b.v, r = col[0] * t[0], g = col[1] * t[1], bl = col[2] * t[2], al = t[3], o0 = t[4] || 0, o1 = t[5] || 0, o2 = t[6] || 0, o3 = t[7] || 0;
     for (let k = 0; k < ic; k++) {
       const vi = (sv + I[si + k]) * 4, x = V[vi], y = V[vi + 1];
-      a.push(M[0] * x + M[1] * y + M[4], M[2] * x + M[3] * y + M[5], V[vi + 2], V[vi + 3], r, g, bl, al);
+      a.push(M[0] * x + M[1] * y + M[4], M[2] * x + M[3] * y + M[5], V[vi + 2], V[vi + 3], r, g, bl, al, o0, o1, o2, o3);
     }
   }
 
@@ -322,7 +323,7 @@
       gl.uniform4f(GL.uT, px[0], px[1], (fl ? -1 : 1) * K * px[2], K * px[2]);
       for (const b of ctx.out) {
         const T = TX[b.tk]; if (!T || !T.ok || !b.v.length) continue;
-        gl.bindTexture(gl.TEXTURE_2D, T.t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 8);
+        gl.bindTexture(gl.TEXTURE_2D, T.t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 12);
       }
     };
     const fxOne = L => { const F = animNow(L.path, L.d); if (!F) return; one(F, Math.min(F.n - 1, Math.floor((t - L.t0) * 30 / 1000)), { idx: {}, colors: null }, toPx(bm, L.x, L.y), false) };
@@ -345,13 +346,13 @@
       const { m, r } = SNQ[i], A = animNow(m.C.an.stand, sideOf(m.C, 'stand', 1)); if (!A) continue;
       const ctx = { idx: m.idx, colors: m.colors, out: [] }; build(A, 0, ctx);
       if (!ctx.out.length || !ctx.out.every(b => TX[b.tk] && TX[b.tk].ok)) continue;
-      let y1 = -1e9, y0 = 1e9; for (const b of ctx.out) for (let k = 1; k < b.v.length; k += 8) { y1 = Math.max(y1, b.v[k]); y0 = Math.min(y0, b.v[k]) }
+      let y1 = -1e9, y0 = 1e9; for (const b of ctx.out) for (let k = 1; k < b.v.length; k += 12) { y1 = Math.max(y1, b.v[k]); y0 = Math.min(y0, b.v[k]) }
       const show = (y1 - y0) * .6, lo = y1 - show; let x0 = 1e9, x1 = -1e9;
-      for (const b of ctx.out) for (let k = 0; k < b.v.length; k += 8) if (b.v[k + 1] >= lo) { x0 = Math.min(x0, b.v[k]); x1 = Math.max(x1, b.v[k]) }
+      for (const b of ctx.out) for (let k = 0; k < b.v.length; k += 12) if (b.v[k + 1] >= lo) { x0 = Math.min(x0, b.v[k]); x1 = Math.max(x1, b.v[k]) }
       const sc = Math.min(SN / (show * 1.06), SN / ((x1 - x0) * 1.06));
       c.width = SN; c.height = SN; gl.viewport(0, 0, SN, SN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(GL.uR, SN, SN); gl.uniform4f(GL.uT, SN / 2 - sc * (x0 + x1) / 2, sc * (y1 + show * .03), sc, sc);
-      for (const b of ctx.out) { gl.bindTexture(gl.TEXTURE_2D, TX[b.tk].t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 8) }
+      for (const b of ctx.out) { gl.bindTexture(gl.TEXTURE_2D, TX[b.tk].t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.v), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, b.v.length / 12) }
       const o = document.createElement('canvas'); o.width = o.height = SN; o.getContext('2d').drawImage(c, 0, 0);
       m.snapU = o.toDataURL('image/png'); SNQ.splice(i, 1); dirty = true; r(m.snapU);
     }
